@@ -51,10 +51,25 @@
     .badge-sell { background: #f0fdf4; color: var(--sell); }
     .badge-hold { background: #f3f4f6; color: var(--muted); }
     .sub-info { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
-    .btn-row { display: flex; gap: 8px; margin-top: 12px; }
-    button { flex: 1; padding: 11px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
-    .btn-add { background: var(--primary); color: #fff; }
-    .btn-reset { background: #e5e7eb; color: #374151; }
+    .btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    button { padding: 11px 8px; border: none; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+    .btn-add { background: var(--primary); color: #fff; flex: 1.4; }
+    .btn-search { background: #0f172a; color: #fff; flex: 0.8; }
+    .btn-reset { background: #e5e7eb; color: #374151; flex: 0.55; }
+    .list-hint { font-size: 0.75rem; color: var(--muted); text-align: center; margin-bottom: 8px; }
+
+    /* 查詢彈出視窗樣式 */
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5); z-index: 999; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 420px; padding: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-title { font-weight: 700; font-size: 1rem; color: #111827; }
+    .btn-close { background: #f3f4f6; color: #374151; padding: 6px 12px; font-size: 0.82rem; border-radius: 6px; }
   </style>
 </head>
 <body>
@@ -120,14 +135,34 @@
     </div>
   </div>
 
+  <div class="btn-row">
+    <button class="btn-add" onclick="addNextPeriod()">+ 增加下一個月</button>
+    <button class="btn-search" onclick="openSearchModal()">🔍 查詢</button>
+    <button class="btn-reset" onclick="resetAll()">重設</button>
+  </div>
+
+  <div id="listHint" class="list-hint"></div>
   <div id="listContainer"></div>
 
-  <div class="btn-row">
-    <button class="btn-add" onclick="addMorePeriods()">+ 增加 12 個月</button>
-    <button class="btn-reset" onclick="resetAll()">清空重設</button>
+  <!-- 查詢歷史期數彈窗 -->
+  <div id="searchModal" class="modal-overlay" onclick="if(event.target===this) closeSearchModal()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">🔍 查詢 / 修改歷史期數</span>
+        <button class="btn-close" onclick="closeSearchModal()">關閉</button>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label>選擇要查看的月份或期數</label>
+        <select id="searchPeriodSelect" onchange="renderSearchDetail()"></select>
+      </div>
+      <div id="searchDetailContainer"></div>
+    </div>
   </div>
 <script>
-  const STORAGE_KEY = 'va_tracker_data_v5';
+  const STORAGE_KEY = 'va_tracker_data_v7';
+  const MAX_VISIBLE_PERIODS = 6;
+  let allCalculatedData = [];
+
   let state = {
     startYear: 2026,
     startMonth: 12,
@@ -136,7 +171,7 @@
     annualRate: 10,
     maxBuy: 0,
     sellMode: 'sell',
-    periods: 24,
+    periods: 1,
     values: {}
   };
 
@@ -186,7 +221,7 @@
     render();
   }
 
-  function updateActualValue(period, valStr) {
+  function updateActualValue(period, valStr, fromModal) {
     if (valStr === '' || valStr === null) {
       delete state.values[period];
     } else {
@@ -194,6 +229,9 @@
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     render();
+    if (fromModal) {
+      renderSearchDetail();
+    }
   }
 
   function formatMoney(num) {
@@ -208,18 +246,61 @@
     return y + '/' + mStr;
   }
 
+  function buildCardHtml(d, fromModal) {
+    let actionHtml = '<span class="action-badge badge-hold">待輸入市值</span>';
+    let cardClass = 'period-item';
+    let subHtml = '';
+
+    if (d.hasVal) {
+      if (d.diff > 0.5) {
+        cardClass += ' active-buy';
+        actionHtml = '<span class="action-badge badge-buy">買進 ' + formatMoney(d.diff) + '</span>';
+      } else if (d.diff < -0.5) {
+        cardClass += ' active-sell';
+        actionHtml = '<span class="action-badge badge-sell">賣出 ' + formatMoney(Math.abs(d.diff)) + '</span>';
+      } else {
+        actionHtml = '<span class="action-badge badge-hold">不動作 ($0)</span>';
+      }
+      subHtml = '<div class="sub-info">累積總投入：' + formatMoney(d.cumInvested) + '</div>';
+    }
+
+    const placeholderText = d.period === 1
+      ? (state.initialValue > 0 ? '目前底倉 (如 ' + state.initialValue + ')' : '首次請輸入 0')
+      : '輸入目前市值';
+
+    const modalFlag = fromModal ? 'true' : 'false';
+
+    return (
+      '<div class="' + cardClass + '" style="' + (fromModal ? 'margin-bottom:0;' : '') + '">' +
+        '<div class="p-header">' +
+          '<span class="p-title">' + d.ymText + ' <span class="p-sub-period">(第 ' + d.period + ' 期)</span></span>' +
+          '<span class="p-target">目標市值：<strong>' + formatMoney(d.target) + '</strong></span>' +
+        '</div>' +
+        '<div class="p-body">' +
+          '<div>' +
+            '<label>操作前實際市值</label>' +
+            '<input type="number" inputmode="numeric" placeholder="' + placeholderText + '" value="' + d.actual + '" onchange="updateActualValue(' + d.period + ', this.value, ' + modalFlag + ')" />' +
+          '</div>' +
+          '<div class="action-box">' + actionHtml + subHtml + '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   function render() {
     const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
     document.getElementById('monthlyRateText').innerText = (r * 100).toFixed(4) + '%';
 
-    const container = document.getElementById('listContainer');
-    container.innerHTML = '';
+    const nextPeriod = state.periods + 1;
+    const nextYm = getPeriodLabel(state.startYear, state.startMonth, nextPeriod);
+    document.querySelector('.btn-add').innerText = '+ 增加 ' + nextYm + ' (第' + nextPeriod + '期)';
 
     let prevTarget = state.initialValue;
     let cumInvested = 0;
     let latestActual = null;
     let latestTargetForStat = state.initialValue + state.monthlyAdd;
     let latestCumInvested = state.initialValue;
+    allCalculatedData = [];
 
     for (let i = 1; i <= state.periods; i++) {
       const target = i === 1
@@ -230,11 +311,7 @@
       const ymText = getPeriodLabel(state.startYear, state.startMonth, i);
       const hasVal = state.values[i] !== undefined && !isNaN(state.values[i]);
       const actual = hasVal ? state.values[i] : '';
-
       let diff = 0;
-      let actionHtml = '<span class="action-badge badge-hold">待輸入市值</span>';
-      let cardClass = 'period-item';
-      let subHtml = '';
 
       if (hasVal) {
         diff = target - actual;
@@ -244,48 +321,40 @@
         if (diff > 0 && state.maxBuy > 0 && diff > state.maxBuy) {
           diff = state.maxBuy;
         }
-
         if (i === 1) {
           cumInvested = actual + diff;
         } else {
           cumInvested += diff;
         }
-
         latestActual = actual + diff;
         latestTargetForStat = target;
         latestCumInvested = cumInvested;
-
-        if (diff > 0.5) {
-          cardClass += ' active-buy';
-          actionHtml = '<span class="action-badge badge-buy">買進 ' + formatMoney(diff) + '</span>';
-        } else if (diff < -0.5) {
-          cardClass += ' active-sell';
-          actionHtml = '<span class="action-badge badge-sell">賣出 ' + formatMoney(Math.abs(diff)) + '</span>';
-        } else {
-          actionHtml = '<span class="action-badge badge-hold">不動作 ($0)</span>';
-        }
-        subHtml = '<div class="sub-info">累積總投入：' + formatMoney(cumInvested) + '</div>';
       }
 
-      const placeholderText = i === 1
-        ? (state.initialValue > 0 ? '目前底倉 (如 ' + state.initialValue + ')' : '首次請輸入 0')
-        : '輸入目前市值';
+      allCalculatedData.push({
+        period: i,
+        ymText: ymText,
+        target: target,
+        hasVal: hasVal,
+        actual: actual,
+        diff: diff,
+        cumInvested: cumInvested
+      });
+    }
 
-      const item = document.createElement('div');
-      item.className = cardClass;
-      item.innerHTML =
-        '<div class="p-header">' +
-          '<span class="p-title">' + ymText + ' <span class="p-sub-period">(第 ' + i + ' 期)</span></span>' +
-          '<span class="p-target">目標市值：<strong>' + formatMoney(target) + '</strong></span>' +
-        '</div>' +
-        '<div class="p-body">' +
-          '<div>' +
-            '<label>操作前實際市值</label>' +
-            '<input type="number" inputmode="numeric" placeholder="' + placeholderText + '" value="' + actual + '" onchange="updateActualValue(' + i + ', this.value)" />' +
-          '</div>' +
-          '<div class="action-box">' + actionHtml + subHtml + '</div>' +
-        '</div>';
-      container.appendChild(item);
+    // 僅取最近 6 期並倒序排列顯示在首頁
+    const visibleData = allCalculatedData.slice(-MAX_VISIBLE_PERIODS).reverse();
+    const container = document.getElementById('listContainer');
+    container.innerHTML = visibleData.map(function(d) {
+      return buildCardHtml(d, false);
+    }).join('');
+
+    // 提示訊息
+    const hintEl = document.getElementById('listHint');
+    if (state.periods > MAX_VISIBLE_PERIODS) {
+      hintEl.innerText = '首頁僅顯示最近 ' + MAX_VISIBLE_PERIODS + ' 期（共 ' + state.periods + ' 期，較早紀錄請按上方「🔍 查詢」）';
+    } else {
+      hintEl.innerText = '';
     }
 
     document.getElementById('totalInvested').innerText = formatMoney(latestCumInvested);
@@ -302,15 +371,46 @@
     }
   }
 
-  function addMorePeriods() {
-    state.periods += 12;
+  function openSearchModal() {
+    const sel = document.getElementById('searchPeriodSelect');
+    sel.innerHTML = '';
+    // 下拉選單也以倒序排列，方便從最新往回找
+    for (let i = allCalculatedData.length - 1; i >= 0; i--) {
+      const d = allCalculatedData[i];
+      const opt = document.createElement('option');
+      opt.value = d.period;
+      const statusText = d.hasVal ? '（已輸入）' : '（未輸入）';
+      opt.text = d.ymText + ' - 第 ' + d.period + ' 期 ' + statusText;
+      sel.appendChild(opt);
+    }
+    document.getElementById('searchModal').style.display = 'flex';
+    renderSearchDetail();
+  }
+
+  function closeSearchModal() {
+    document.getElementById('searchModal').style.display = 'none';
+  }
+
+  function renderSearchDetail() {
+    const targetPeriod = parseInt(document.getElementById('searchPeriodSelect').value, 10);
+    const found = allCalculatedData.find(function(item) {
+      return item.period === targetPeriod;
+    });
+    const box = document.getElementById('searchDetailContainer');
+    if (found) {
+      box.innerHTML = buildCardHtml(found, true);
+    }
+  }
+
+  function addNextPeriod() {
+    state.periods += 1;
     saveAndRender();
   }
 
   function resetAll() {
-    if (confirm('確定要清空所有已輸入的市值紀錄並恢復預設參數嗎？')) {
+    if (confirm('確定要清空所有已輸入的市值紀錄並恢復為第 1 期嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
-      state = { startYear: 2026, startMonth: 12, initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 24, values: {} };
+      state = { startYear: 2026, startMonth: 12, initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 1, values: {} };
       document.getElementById('startYear').value = 2026;
       document.getElementById('startMonth').value = 12;
       document.getElementById('initialValue').value = 0;
