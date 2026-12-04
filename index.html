@@ -64,11 +64,17 @@
     .badge-sell { background: #f0fdf4; color: var(--sell); }
     .badge-hold { background: #f3f4f6; color: var(--muted); }
     .sub-info { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
     .btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
-    .btn-row button { padding: 11px 8px; border: none; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
-    .btn-add { background: var(--primary); color: #fff; flex: 1.4; }
-    .btn-search { background: #0f172a; color: #fff; flex: 0.8; }
-    .btn-reset { background: #e5e7eb; color: #374151; flex: 0.55; }
+    .btn-row button { padding: 11px 8px; border: none; border-radius: 8px; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+    .btn-add { background: var(--primary); color: #fff; flex: 1.5; }
+    .btn-del { background: #fee2e2; color: #b91c1c; flex: 0.85; }
+    .btn-del:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+    .btn-search { background: #0f172a; color: #fff; flex: 0.75; }
+    .btn-reset-full {
+      width: 100%; margin-top: 12px; padding: 9px; border: 1px solid #fecaca;
+      background: #fff5f5; color: #b91c1c; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
     .list-hint { font-size: 0.75rem; color: var(--muted); text-align: center; margin-bottom: 8px; }
 
     /* 查詢彈出視窗樣式 */
@@ -154,6 +160,7 @@
       <div style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: right;">
         換算精準複利月利率：<strong id="monthlyRateText">0.7974%</strong>
       </div>
+      <button type="button" class="btn-reset-full" onclick="resetAll()">⚠️ 清空全部紀錄並恢復初始設定</button>
     </div>
   </div>
 
@@ -179,9 +186,9 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn-add" onclick="addNextPeriod()">+ 增加下一個月</button>
-    <button class="btn-search" onclick="openSearchModal()">🔍 查詢</button>
-    <button class="btn-reset" onclick="resetAll()">重設</button>
+    <button type="button" class="btn-add" onclick="addNextPeriod()">+ 增加下一個月</button>
+    <button type="button" class="btn-del" id="delLatestBtn" onclick="removeLatestPeriod()">↩️ 刪最新</button>
+    <button type="button" class="btn-search" onclick="openSearchModal()">🔍 查詢</button>
   </div>
 
   <div id="listHint" class="list-hint"></div>
@@ -191,7 +198,7 @@
     <div class="modal-box">
       <div class="modal-header">
         <span class="modal-title">🔍 查詢 / 修改歷史期數</span>
-        <button class="btn-close" onclick="closeSearchModal()">關閉</button>
+        <button type="button" class="btn-close" onclick="closeSearchModal()">關閉</button>
       </div>
       <div style="margin-bottom: 12px;">
         <label>選擇要查看的月份或期數</label>
@@ -200,11 +207,10 @@
       <div id="searchDetailContainer"></div>
     </div>
   </div>
-
 <script>
   const STORAGE_KEY = 'va_tracker_data_v10';
   const MAX_VISIBLE_PERIODS = 6;
-  const BASE_FEE_RATE = 0.001425; // 券商牌價手續費 0.1425%
+  const BASE_FEE_RATE = 0.001425;
   let allCalculatedData = [];
 
   let state = {
@@ -361,7 +367,6 @@
       '</div>'
     );
   }
-
   function render() {
     const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
     document.getElementById('monthlyRateText').innerText = (r * 100).toFixed(4) + '%';
@@ -376,6 +381,16 @@
     const nextPeriod = state.periods + 1;
     const nextYm = getPeriodLabel(state.startYear, state.startMonth, nextPeriod);
     document.querySelector('.btn-add').innerText = '+ 增加 ' + nextYm + ' (第' + nextPeriod + '期)';
+
+    // 更新「刪最新」按鈕狀態
+    const delBtn = document.getElementById('delLatestBtn');
+    if (state.periods <= 1) {
+      delBtn.disabled = true;
+      delBtn.innerText = '↩️ 刪最新';
+    } else {
+      delBtn.disabled = false;
+      delBtn.innerText = '↩️ 刪第' + state.periods + '期';
+    }
 
     let prevTarget = state.initialValue;
     let cumInvested = state.initialCost;
@@ -406,11 +421,9 @@
         }
 
         if (diff > 0.5) {
-          // 買進手續費計入持有成本 (無條件捨去，最低1元)
           txFee = effectiveFeeRate > 0 ? Math.max(1, Math.floor(diff * effectiveFeeRate)) : 0;
           cumInvested += (diff + txFee);
         } else if (diff < -0.5) {
-          // 賣出產生手續費與證交稅，實際拿回現金減少，故淨投入扣減變少
           const sellAmt = Math.abs(diff);
           const sellFee = effectiveFeeRate > 0 ? Math.max(1, Math.floor(sellAmt * effectiveFeeRate)) : 0;
           const sellTax = state.taxRate > 0 ? Math.floor(sellAmt * state.taxRate) : 0;
@@ -454,7 +467,6 @@
     const feeSubEl = document.getElementById('estFeeSub');
 
     if (latestActual !== null && latestCumInvested > 0) {
-      // 仿照券商 APP：預估賣出時需扣除的證交稅與賣出手續費
       const estSellFee = (latestActual > 0 && effectiveFeeRate > 0) ? Math.max(1, Math.floor(latestActual * effectiveFeeRate)) : 0;
       const estSellTax = (latestActual > 0 && state.taxRate > 0) ? Math.floor(latestActual * state.taxRate) : 0;
       const totalEstSellCost = estSellFee + estSellTax;
@@ -506,6 +518,17 @@
     saveAndRender();
   }
 
+  function removeLatestPeriod() {
+    if (state.periods <= 1) return;
+    const latestP = state.periods;
+    const latestYm = getPeriodLabel(state.startYear, state.startMonth, latestP);
+    if (confirm('確定要刪除最新的 ' + latestYm + '（第 ' + latestP + ' 期）嗎？')) {
+      delete state.values[latestP];
+      state.periods -= 1;
+      saveAndRender();
+    }
+  }
+
   function resetAll() {
     if (confirm('確定要清空所有已輸入的市值紀錄並恢復為第 1 期嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
@@ -544,4 +567,3 @@
 </script>
 </body>
 </html>
-
