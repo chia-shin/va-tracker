@@ -115,7 +115,6 @@
     <button class="btn-add" onclick="addMorePeriods()">+ 增加 12 個月</button>
     <button class="btn-reset" onclick="resetAll()">清空重設</button>
   </div>
-
 <script>
   const STORAGE_KEY = 'va_tracker_data_v3';
   let state = {
@@ -258,10 +257,12 @@
       profitEl.className = 'stat-val';
     }
   }
+
   function addMorePeriods() {
     state.periods += 12;
     saveAndRender();
   }
+
   function resetAll() {
     if (confirm('確定要清空所有已輸入的市值紀錄並恢復預設參數嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
@@ -270,5 +271,9 @@
       render();
     }
   }
+
   loadState();
   render();
+</script>
+</body>
+</html>
