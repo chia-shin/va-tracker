@@ -77,17 +77,21 @@
   <h1>📈 定期定值計算機 (VA)</h1>
 
   <div class="card">
+    <div style="margin-bottom: 10px;">
+      <label>初始年月 (第1期)</label>
+      <div class="ym-row">
+        <select id="startYear" onchange="saveAndRender()"></select>
+        <select id="startMonth" onchange="saveAndRender()"></select>
+      </div>
+    </div>
     <div class="grid-2" style="margin-bottom: 10px;">
       <div>
-        <label>初始年月 (第1期)</label>
-        <div class="ym-row">
-          <select id="startYear" onchange="saveAndRender()"></select>
-          <select id="startMonth" onchange="saveAndRender()"></select>
-        </div>
+        <label>初始目標市值 (元)</label>
+        <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
       </div>
       <div>
-        <label>初始投入 / 底倉 (元)</label>
-        <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
+        <label>初始持有成本 (元)</label>
+        <input type="number" id="initialCost" value="0" step="10000" oninput="saveAndRender()" />
       </div>
     </div>
     <div class="grid-2" style="margin-bottom: 10px;">
@@ -144,7 +148,6 @@
   <div id="listHint" class="list-hint"></div>
   <div id="listContainer"></div>
 
-  <!-- 查詢歷史期數彈窗 -->
   <div id="searchModal" class="modal-overlay" onclick="if(event.target===this) closeSearchModal()">
     <div class="modal-box">
       <div class="modal-header">
@@ -159,7 +162,7 @@
     </div>
   </div>
 <script>
-  const STORAGE_KEY = 'va_tracker_data_v7';
+  const STORAGE_KEY = 'va_tracker_data_v8';
   const MAX_VISIBLE_PERIODS = 6;
   let allCalculatedData = [];
 
@@ -167,6 +170,7 @@
     startYear: 2026,
     startMonth: 12,
     initialValue: 0,
+    initialCost: 0,
     monthlyAdd: 20000,
     annualRate: 10,
     maxBuy: 0,
@@ -203,6 +207,7 @@
     document.getElementById('startYear').value = state.startYear || 2026;
     document.getElementById('startMonth').value = state.startMonth || 12;
     document.getElementById('initialValue').value = state.initialValue;
+    document.getElementById('initialCost').value = state.initialCost;
     document.getElementById('monthlyAdd').value = state.monthlyAdd;
     document.getElementById('annualRate').value = state.annualRate;
     document.getElementById('maxBuy').value = state.maxBuy;
@@ -213,6 +218,7 @@
     state.startYear = parseInt(document.getElementById('startYear').value, 10) || 2026;
     state.startMonth = parseInt(document.getElementById('startMonth').value, 10) || 12;
     state.initialValue = parseFloat(document.getElementById('initialValue').value) || 0;
+    state.initialCost = parseFloat(document.getElementById('initialCost').value) || 0;
     state.monthlyAdd = parseFloat(document.getElementById('monthlyAdd').value) || 0;
     state.annualRate = parseFloat(document.getElementById('annualRate').value) || 0;
     state.maxBuy = parseFloat(document.getElementById('maxBuy').value) || 0;
@@ -296,10 +302,10 @@
     document.querySelector('.btn-add').innerText = '+ 增加 ' + nextYm + ' (第' + nextPeriod + '期)';
 
     let prevTarget = state.initialValue;
-    let cumInvested = 0;
+    let cumInvested = state.initialCost;
     let latestActual = null;
     let latestTargetForStat = state.initialValue + state.monthlyAdd;
-    let latestCumInvested = state.initialValue;
+    let latestCumInvested = state.initialCost;
     allCalculatedData = [];
 
     for (let i = 1; i <= state.periods; i++) {
@@ -321,11 +327,7 @@
         if (diff > 0 && state.maxBuy > 0 && diff > state.maxBuy) {
           diff = state.maxBuy;
         }
-        if (i === 1) {
-          cumInvested = actual + diff;
-        } else {
-          cumInvested += diff;
-        }
+        cumInvested += diff;
         latestActual = actual + diff;
         latestTargetForStat = target;
         latestCumInvested = cumInvested;
@@ -342,14 +344,12 @@
       });
     }
 
-    // 僅取最近 6 期並倒序排列顯示在首頁
     const visibleData = allCalculatedData.slice(-MAX_VISIBLE_PERIODS).reverse();
     const container = document.getElementById('listContainer');
     container.innerHTML = visibleData.map(function(d) {
       return buildCardHtml(d, false);
     }).join('');
 
-    // 提示訊息
     const hintEl = document.getElementById('listHint');
     if (state.periods > MAX_VISIBLE_PERIODS) {
       hintEl.innerText = '首頁僅顯示最近 ' + MAX_VISIBLE_PERIODS + ' 期（共 ' + state.periods + ' 期，較早紀錄請按上方「🔍 查詢」）';
@@ -374,7 +374,6 @@
   function openSearchModal() {
     const sel = document.getElementById('searchPeriodSelect');
     sel.innerHTML = '';
-    // 下拉選單也以倒序排列，方便從最新往回找
     for (let i = allCalculatedData.length - 1; i >= 0; i--) {
       const d = allCalculatedData[i];
       const opt = document.createElement('option');
@@ -410,10 +409,11 @@
   function resetAll() {
     if (confirm('確定要清空所有已輸入的市值紀錄並恢復為第 1 期嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
-      state = { startYear: 2026, startMonth: 12, initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 1, values: {} };
+      state = { startYear: 2026, startMonth: 12, initialValue: 0, initialCost: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 1, values: {} };
       document.getElementById('startYear').value = 2026;
       document.getElementById('startMonth').value = 12;
       document.getElementById('initialValue').value = 0;
+      document.getElementById('initialCost').value = 0;
       document.getElementById('monthlyAdd').value = 20000;
       document.getElementById('annualRate').value = 10;
       document.getElementById('maxBuy').value = 0;
