@@ -28,6 +28,18 @@
       font-size: 0.92rem; background: #fff; color: var(--text); min-height: 38px;
     }
     input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+    /* 可收合參數區標題列 */
+    .settings-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .settings-summary { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+    .settings-summary strong { color: #111827; }
+    .btn-toggle {
+      background: #f1f5f9; color: #334155; padding: 6px 11px; border-radius: 7px;
+      font-size: 0.8rem; font-weight: 600; border: 1px solid #e2e8f0; white-space: nowrap; cursor: pointer;
+    }
+    .settings-body { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; }
+    .settings-body.open { display: block; }
+
     .stat-box { background: #f8fafc; border-radius: 8px; padding: 10px 6px; text-align: center; border: 1px solid #eef2f6; }
     .stat-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
     .stat-val { font-size: 0.92rem; font-weight: 700; color: #111827; }
@@ -52,7 +64,7 @@
     .badge-hold { background: #f3f4f6; color: var(--muted); }
     .sub-info { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
     .btn-row { display: flex; gap: 6px; margin-bottom: 10px; }
-    button { padding: 11px 8px; border: none; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+    .btn-row button { padding: 11px 8px; border: none; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
     .btn-add { background: var(--primary); color: #fff; flex: 1.4; }
     .btn-search { background: #0f172a; color: #fff; flex: 0.8; }
     .btn-reset { background: #e5e7eb; color: #374151; flex: 0.55; }
@@ -69,59 +81,68 @@
     }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .modal-title { font-weight: 700; font-size: 1rem; color: #111827; }
-    .btn-close { background: #f3f4f6; color: #374151; padding: 6px 12px; font-size: 0.82rem; border-radius: 6px; }
+    .btn-close { background: #f3f4f6; color: #374151; padding: 6px 12px; font-size: 0.82rem; border-radius: 6px; border: none; cursor: pointer; }
   </style>
 </head>
 <body>
 
   <h1>📈 定期定值計算機 (VA)</h1>
 
-  <div class="card">
-    <div style="margin-bottom: 10px;">
-      <label>初始年月 (第1期)</label>
-      <div class="ym-row">
-        <select id="startYear" onchange="saveAndRender()"></select>
-        <select id="startMonth" onchange="saveAndRender()"></select>
-      </div>
+  <!-- 可收合參數設定區 -->
+  <div class="card" style="padding: 11px 14px;">
+    <div class="settings-bar">
+      <div class="settings-summary" id="settingsSummary">參數載入中...</div>
+      <button type="button" class="btn-toggle" id="toggleSettingsBtn" onclick="toggleSettings()">⚙️ 調整</button>
     </div>
-    <div class="grid-2" style="margin-bottom: 10px;">
-      <div>
-        <label>初始目標市值 (元)</label>
-        <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
+
+    <div class="settings-body" id="settingsBody">
+      <div style="margin-bottom: 10px;">
+        <label>初始年月 (第1期)</label>
+        <div class="ym-row">
+          <select id="startYear" onchange="saveAndRender()"></select>
+          <select id="startMonth" onchange="saveAndRender()"></select>
+        </div>
       </div>
-      <div>
-        <label>初始持有成本 (元)</label>
-        <input type="number" id="initialCost" value="0" step="10000" oninput="saveAndRender()" />
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div>
+          <label>初始目標市值 (元)</label>
+          <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
+        </div>
+        <div>
+          <label>初始持有成本 (元)</label>
+          <input type="number" id="initialCost" value="0" step="10000" oninput="saveAndRender()" />
+        </div>
       </div>
-    </div>
-    <div class="grid-2" style="margin-bottom: 10px;">
-      <div>
-        <label>每月固定增長額 (元)</label>
-        <input type="number" id="monthlyAdd" value="20000" step="1000" oninput="saveAndRender()" />
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div>
+          <label>每月固定增長額 (元)</label>
+          <input type="number" id="monthlyAdd" value="20000" step="1000" oninput="saveAndRender()" />
+        </div>
+        <div>
+          <label>預期年化報酬率 (%)</label>
+          <input type="number" id="annualRate" value="10" step="0.5" oninput="saveAndRender()" />
+        </div>
       </div>
-      <div>
-        <label>預期年化報酬率 (%)</label>
-        <input type="number" id="annualRate" value="10" step="0.5" oninput="saveAndRender()" />
+      <div class="grid-2">
+        <div>
+          <label>單月最高買進上限 (0=不限)</label>
+          <input type="number" id="maxBuy" value="0" step="5000" oninput="saveAndRender()" />
+        </div>
+        <div>
+          <label>超過目標市值時</label>
+          <select id="sellMode" onchange="saveAndRender()">
+            <option value="sell">嚴格：賣出超額</option>
+            <option value="hold">改良：暫停買進</option>
+          </select>
+        </div>
       </div>
-    </div>
-    <div class="grid-2">
-      <div>
-        <label>單月最高買進上限 (0=不限)</label>
-        <input type="number" id="maxBuy" value="0" step="5000" oninput="saveAndRender()" />
+      <div style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: right;">
+        換算精準複利月利率：<strong id="monthlyRateText">0.7974%</strong>
       </div>
-      <div>
-        <label>超過目標市值時</label>
-        <select id="sellMode" onchange="saveAndRender()">
-          <option value="sell">嚴格：賣出超額</option>
-          <option value="hold">改良：暫停買進</option>
-        </select>
-      </div>
-    </div>
-    <div style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; text-align: right;">
-      換算精準複利月利率：<strong id="monthlyRateText">0.7974%</strong>
     </div>
   </div>
 
+  <!-- 資產總覽儀表板 -->
   <div class="card">
     <div class="grid-3">
       <div class="stat-box">
@@ -162,11 +183,12 @@
     </div>
   </div>
 <script>
-  const STORAGE_KEY = 'va_tracker_data_v8';
+  const STORAGE_KEY = 'va_tracker_data_v9';
   const MAX_VISIBLE_PERIODS = 6;
   let allCalculatedData = [];
 
   let state = {
+    settingsOpen: false,
     startYear: 2026,
     startMonth: 12,
     initialValue: 0,
@@ -196,6 +218,24 @@
     }
   }
 
+  function applySettingsVisibility() {
+    const body = document.getElementById('settingsBody');
+    const btn = document.getElementById('toggleSettingsBtn');
+    if (state.settingsOpen) {
+      body.classList.add('open');
+      btn.innerText = '▲ 收合';
+    } else {
+      body.classList.remove('open');
+      btn.innerText = '⚙️ 調整';
+    }
+  }
+
+  function toggleSettings() {
+    state.settingsOpen = !state.settingsOpen;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    applySettingsVisibility();
+  }
+
   function loadState() {
     initDropdowns();
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -212,6 +252,7 @@
     document.getElementById('annualRate').value = state.annualRate;
     document.getElementById('maxBuy').value = state.maxBuy;
     document.getElementById('sellMode').value = state.sellMode;
+    applySettingsVisibility();
   }
 
   function saveAndRender() {
@@ -292,10 +333,14 @@
       '</div>'
     );
   }
-
   function render() {
     const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
     document.getElementById('monthlyRateText').innerText = (r * 100).toFixed(4) + '%';
+
+    const startLabel = getPeriodLabel(state.startYear, state.startMonth, 1);
+    const addWan = (state.monthlyAdd / 10000).toFixed(state.monthlyAdd % 10000 === 0 ? 0 : 1);
+    document.getElementById('settingsSummary').innerHTML =
+      '起始 <strong>' + startLabel + '</strong> ｜ 增長 <strong>+' + addWan + '萬/月</strong> ｜ 年息 <strong>' + state.annualRate + '%</strong>';
 
     const nextPeriod = state.periods + 1;
     const nextYm = getPeriodLabel(state.startYear, state.startMonth, nextPeriod);
@@ -409,7 +454,19 @@
   function resetAll() {
     if (confirm('確定要清空所有已輸入的市值紀錄並恢復為第 1 期嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
-      state = { startYear: 2026, startMonth: 12, initialValue: 0, initialCost: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 1, values: {} };
+      state = {
+        settingsOpen: true,
+        startYear: 2026,
+        startMonth: 12,
+        initialValue: 0,
+        initialCost: 0,
+        monthlyAdd: 20000,
+        annualRate: 10,
+        maxBuy: 0,
+        sellMode: 'sell',
+        periods: 1,
+        values: {}
+      };
       document.getElementById('startYear').value = 2026;
       document.getElementById('startMonth').value = 12;
       document.getElementById('initialValue').value = 0;
@@ -418,6 +475,7 @@
       document.getElementById('annualRate').value = 10;
       document.getElementById('maxBuy').value = 0;
       document.getElementById('sellMode').value = 'sell';
+      applySettingsVisibility();
       render();
     }
   }
