@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>定期定值計算機 (含初始金額)</title>
+  <title>定期定值計算機 (VA)</title>
   <style>
     :root {
       --primary: #1a73e8;
@@ -18,54 +18,39 @@
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
     body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); padding-bottom: 40px; }
     h1 { font-size: 1.2rem; margin: 0 0 12px 0; text-align: center; color: #111827; }
-    
-    /* 卡片與參數區 */
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-    
     label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
     input[type="number"], select {
       width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 0.95rem; background: #fff; color: var(--text);
+      font-size: 0.92rem; background: #fff; color: var(--text);
     }
     input[type="number"]:focus { outline: none; border-color: var(--primary); }
-    
-    /* 總覽儀表板 */
-    .stat-box { background: #f8fafc; border-radius: 8px; padding: 10px 8px; text-align: center; border: 1px solid #eef2f6; }
+    .stat-box { background: #f8fafc; border-radius: 8px; padding: 10px 6px; text-align: center; border: 1px solid #eef2f6; }
     .stat-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
-    .stat-val { font-size: 0.95rem; font-weight: 700; color: #111827; }
+    .stat-val { font-size: 0.92rem; font-weight: 700; color: #111827; }
     .profit-pos { color: var(--buy); }
     .profit-neg { color: var(--sell); }
-
-    /* 明細列表 */
     .period-item {
       background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 10px;
       border-left: 4px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .period-item.active-buy { border-left-color: var(--buy); }
     .period-item.active-sell { border-left-color: var(--sell); }
-    
     .p-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
     .p-title { font-weight: 700; font-size: 0.95rem; }
     .p-target { font-size: 0.85rem; color: var(--muted); }
     .p-target strong { color: #111827; }
-    
     .p-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 10px; align-items: center; }
     .action-box { text-align: right; }
-    .action-badge {
-      display: inline-block; padding: 6px 10px; border-radius: 6px; font-weight: 700; font-size: 0.9rem;
-    }
+    .action-badge { display: inline-block; padding: 6px 10px; border-radius: 6px; font-weight: 700; font-size: 0.88rem; }
     .badge-buy { background: #fef2f2; color: var(--buy); }
     .badge-sell { background: #f0fdf4; color: var(--sell); }
     .badge-hold { background: #f3f4f6; color: var(--muted); }
     .sub-info { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
-
-    /* 底部按鈕 */
     .btn-row { display: flex; gap: 8px; margin-top: 12px; }
-    button {
-      flex: 1; padding: 11px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
-    }
+    button { flex: 1; padding: 11px; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
     .btn-add { background: var(--primary); color: #fff; }
     .btn-reset { background: #e5e7eb; color: #374151; }
   </style>
@@ -74,32 +59,31 @@
 
   <h1>📈 定期定值計算機 (VA)</h1>
 
-  <!-- 參數設定區 -->
   <div class="card">
     <div style="margin-bottom: 10px;">
       <label>初始投入金額 / 起始底倉 (元)</label>
-      <input type="number" id="initialValue" value="0" step="10000" placeholder="若從零開始請填 0" onchange="saveAndRender()" />
+      <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
     </div>
     <div class="grid-2" style="margin-bottom: 10px;">
       <div>
         <label>每月固定增長額 (元)</label>
-        <input type="number" id="monthlyAdd" value="20000" step="1000" onchange="saveAndRender()" />
+        <input type="number" id="monthlyAdd" value="20000" step="1000" oninput="saveAndRender()" />
       </div>
       <div>
         <label>預期年化報酬率 (%)</label>
-        <input type="number" id="annualRate" value="10" step="0.5" onchange="saveAndRender()" />
+        <input type="number" id="annualRate" value="10" step="0.5" oninput="saveAndRender()" />
       </div>
     </div>
     <div class="grid-2">
       <div>
         <label>單月最高買進上限 (0=不限)</label>
-        <input type="number" id="maxBuy" value="0" step="5000" placeholder="0 為不設限" onchange="saveAndRender()" />
+        <input type="number" id="maxBuy" value="0" step="5000" oninput="saveAndRender()" />
       </div>
       <div>
         <label>超過目標市值時</label>
         <select id="sellMode" onchange="saveAndRender()">
-          <option value="sell">嚴格執行：賣出超額</option>
-          <option value="hold">改良版：暫停買進(不賣)</option>
+          <option value="sell">嚴格：賣出超額</option>
+          <option value="hold">改良：暫停買進</option>
         </select>
       </div>
     </div>
@@ -108,7 +92,6 @@
     </div>
   </div>
 
-  <!-- 資產總覽儀表板 -->
   <div class="card">
     <div class="grid-3">
       <div class="stat-box">
@@ -126,7 +109,6 @@
     </div>
   </div>
 
-  <!-- 各期明細卡片區 -->
   <div id="listContainer"></div>
 
   <div class="btn-row">
@@ -135,7 +117,7 @@
   </div>
 
 <script>
-  const STORAGE_KEY = 'va_tracker_data_v2';
+  const STORAGE_KEY = 'va_tracker_data_v3';
   let state = {
     initialValue: 0,
     monthlyAdd: 20000,
@@ -150,7 +132,7 @@
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
-        state = { ...state, ...JSON.parse(saved) };
+        state = Object.assign({}, state, JSON.parse(saved));
       } catch (e) {}
     }
     document.getElementById('initialValue').value = state.initialValue;
@@ -192,15 +174,14 @@
     container.innerHTML = '';
 
     let prevTarget = state.initialValue;
-    let cumInvested = 0; // 若第1期操作前實際市值輸入0，diff會自動包含initialValue+monthlyAdd
+    let cumInvested = 0;
     let latestActual = null;
     let latestTargetForStat = state.initialValue + state.monthlyAdd;
     let latestCumInvested = state.initialValue;
 
     for (let i = 1; i <= state.periods; i++) {
-      // 第1期目標市值 = 初始金額 + 每月固定增長額 (或若初始金額視為第0期基準，第1期也可選擇是否計息，此處採初始金額+首月增量)
-      const target = i === 1 
-        ? state.initialValue + state.monthlyAdd 
+      const target = i === 1
+        ? state.initialValue + state.monthlyAdd
         : prevTarget * (1 + r) + state.monthlyAdd;
       prevTarget = target;
 
@@ -221,7 +202,6 @@
           diff = state.maxBuy;
         }
 
-        // 若第1期輸入的實際市值是既有舊倉位(例如已持有10萬)，累積淨投入需加回初始底倉成本
         if (i === 1) {
           cumInvested = actual + diff;
         } else {
@@ -234,49 +214,44 @@
 
         if (diff > 0.5) {
           cardClass += ' active-buy';
-          actionHtml = `<span class="action-badge badge-buy">買進 ${formatMoney(diff)}</span>`;
+          actionHtml = '<span class="action-badge badge-buy">買進 ' + formatMoney(diff) + '</span>';
         } else if (diff < -0.5) {
           cardClass += ' active-sell';
-          actionHtml = `<span class="action-badge badge-sell">賣出 ${formatMoney(Math.abs(diff))}</span>`;
+          actionHtml = '<span class="action-badge badge-sell">賣出 ' + formatMoney(Math.abs(diff)) + '</span>';
         } else {
-          actionHtml = `<span class="action-badge badge-hold">不動作 ($0)</span>`;
+          actionHtml = '<span class="action-badge badge-hold">不動作 ($0)</span>';
         }
-        subHtml = `<div class="sub-info">累積總投入：${formatMoney(cumInvested)}</div>`;
+        subHtml = '<div class="sub-info">累積總投入：' + formatMoney(cumInvested) + '</div>';
       }
 
-      const placeholderText = i === 1 
-        ? (state.initialValue > 0 ? `目前底倉 (如 ${state.initialValue})` : '首次請輸入 0') 
+      const placeholderText = i === 1
+        ? (state.initialValue > 0 ? '目前底倉 (如 ' + state.initialValue + ')' : '首次請輸入 0')
         : '輸入目前市值';
 
       const item = document.createElement('div');
       item.className = cardClass;
-      item.innerHTML = `
-        <div class="p-header">
-          <span class="p-title">第 ${i} 個月</span>
-          <span class="p-target">目標市值：<strong>${formatMoney(target)}</strong></span>
-        </div>
-        <div class="p-body">
-          <div>
-            <label>操作前實際市值</label>
-            <input type="number" inputmode="numeric" placeholder="${placeholderText}"
-              value="${actual}" onchange="updateActualValue(${i}, this.value)" />
-          </div>
-          <div class="action-box">
-            ${actionHtml}
-            ${subHtml}
-          </div>
-        </div>
-      `;
+      item.innerHTML =
+        '<div class="p-header">' +
+          '<span class="p-title">第 ' + i + ' 個月</span>' +
+          '<span class="p-target">目標市值：<strong>' + formatMoney(target) + '</strong></span>' +
+        '</div>' +
+        '<div class="p-body">' +
+          '<div>' +
+            '<label>操作前實際市值</label>' +
+            '<input type="number" inputmode="numeric" placeholder="' + placeholderText + '" value="' + actual + '" onchange="updateActualValue(' + i + ', this.value)" />' +
+          '</div>' +
+          '<div class="action-box">' + actionHtml + subHtml + '</div>' +
+        '</div>';
       container.appendChild(item);
     }
-    // 更新頂部儀表板
+
     document.getElementById('totalInvested').innerText = formatMoney(latestCumInvested);
     document.getElementById('latestTarget').innerText = formatMoney(latestTargetForStat);
     const profitEl = document.getElementById('totalProfit');
     if (latestActual !== null && latestCumInvested > 0) {
       const profit = latestActual - latestCumInvested;
       const pct = ((profit / latestCumInvested) * 100).toFixed(1);
-      profitEl.innerText = ${profit >= 0 ? '+' : ''}${formatMoney(profit)} (${pct}%);
+      profitEl.innerText = (profit >= 0 ? '+' : '') + formatMoney(profit) + ' (' + pct + '%)';
       profitEl.className = 'stat-val ' + (profit >= 0 ? 'profit-pos' : 'profit-neg');
     } else {
       profitEl.innerText = '-';
@@ -288,12 +263,12 @@
     saveAndRender();
   }
   function resetAll() {
-  if (confirm('確定要清空所有已輸入的市值紀錄並恢復預設參數嗎？')) {
-    localStorage.removeItem(STORAGE_KEY);
-    state = { initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 24, values: {} };
-    loadState();
-    render();
+    if (confirm('確定要清空所有已輸入的市值紀錄並恢復預設參數嗎？')) {
+      localStorage.removeItem(STORAGE_KEY);
+      state = { initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 24, values: {} };
+      loadState();
+      render();
+    }
   }
-}
-loadState();
-render();
+  loadState();
+  render();
