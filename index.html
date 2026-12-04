@@ -104,11 +104,11 @@
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .modal-title { font-weight: 700; font-size: 1rem; color: #111827; }
     .btn-close { background: #f3f4f6; color: #374151; padding: 6px 12px; font-size: 0.82rem; border-radius: 6px; border: none; cursor: pointer; }
-    .chart-legend { display: flex; justify-content: center; gap: 14px; font-size: 0.75rem; margin-bottom: 8px; color: #374151; }
-    .legend-item { display: flex; align-items: center; gap: 4px; }
-    .dot-actual { width: 10px; height: 3px; background: #1a73e8; display: inline-block; }
-    .dot-target { width: 10px; height: 3px; border-top: 2px dashed #f59e0b; display: inline-block; }
-    .dot-cost { width: 10px; height: 3px; background: #9ca3af; display: inline-block; }
+    .chart-legend { display: flex; justify-content: center; gap: 16px; font-size: 0.75rem; margin-bottom: 8px; color: #374151; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .dot-actual { width: 12px; height: 3px; background: #1a73e8; display: inline-block; }
+    .dot-cost { width: 12px; height: 3px; background: #9ca3af; display: inline-block; }
+    .chart-scroll-box { display: flex; width: 100%; border: 1px solid #f1f5f9; border-radius: 8px; overflow: hidden; background: #fff; }
     .chart-tooltip {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;
       font-size: 0.78rem; color: #334155; margin-top: 8px; text-align: center; min-height: 36px;
@@ -197,11 +197,12 @@
       '<div id="chartModal" class="modal-overlay" onclick="if(event.target===this) closeChartModal()">' +
         '<div class="modal-box">' +
           '<div class="modal-header"><span class="modal-title">📈 資產歷史成長走勢圖</span><button type="button" class="btn-close" onclick="closeChartModal()">關閉</button></div>' +
-          '<div class="chart-legend"><span class="legend-item"><i class="dot-actual"></i>操作後市值</span><span class="legend-item"><i class="dot-target"></i>目標市值</span><span class="legend-item"><i class="dot-cost"></i>累積成本</span></div>' +
-          '<div id="svgChartWrapper" style="width:100%;overflow:hidden;"></div>' +
-          '<div id="chartTooltip" class="chart-tooltip">點擊圖表上的圓點可查看該月詳細數據</div>' +
+          '<div class="chart-legend"><span class="legend-item"><i class="dot-actual"></i>策略資產市值</span><span class="legend-item"><i class="dot-cost"></i>累積投入成本</span></div>' +
+          '<div id="svgChartWrapper" class="chart-scroll-box"></div>' +
+          '<div id="chartTooltip" class="chart-tooltip">左右滑動圖表，點擊圓點查看明細</div>' +
         '</div>' +
       '</div>' +
+
       '<div id="searchModal" class="modal-overlay" onclick="if(event.target===this) closeSearchModal()">' +
         '<div class="modal-box">' +
           '<div class="modal-header"><span class="modal-title">🔍 查詢 / 修改歷史期數</span><button type="button" class="btn-close" onclick="closeSearchModal()">關閉</button></div>' +
@@ -464,102 +465,134 @@
     document.getElementById('chartModal').style.display = 'none';
   }
 
-  function drawCanvasChart() {
+    function drawCanvasChart() {
     const wrapper = document.getElementById('svgChartWrapper');
     const data = allCalculatedData;
     if (!data || data.length === 0) {
-      wrapper.innerHTML = '<div style="text-align:center;padding:30px;color:#6b7280;">尚無資料</div>';
+      wrapper.innerHTML = '<div style="width:100%;text-align:center;padding:30px;color:#6b7280;">尚無資料</div>';
       return;
     }
 
     wrapper.innerHTML = '';
-    const canvas = document.createElement('canvas');
     const dpr = window.devicePixelRatio || 2;
-    const W = 360, H = 220;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    canvas.style.width = '100%';
-    canvas.style.height = 'auto';
-    canvas.style.display = 'block';
-    wrapper.appendChild(canvas);
-
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-    const padL = 46, padR = 14, padT = 16, padB = 28;
-    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const H = 215, yAxisW = 46, padT = 16, padB = 26;
+    const plotH = H - padT - padB;
+    const stepX = 38; // 每期固定寬度 38px，永遠不擁擠
+    const scrollW = Math.max(260, data.length * stepX + 24);
 
     let maxVal = 0;
     data.forEach(function(d) {
-      if (d.target > maxVal) maxVal = d.target;
+      const v = d.hasVal ? d.postActual : d.target;
+      if (v > maxVal) maxVal = v;
       if (d.cumInvested > maxVal) maxVal = d.cumInvested;
-      if (d.hasVal && d.postActual > maxVal) maxVal = d.postActual;
     });
     maxVal = (maxVal <= 0 ? 100000 : maxVal) * 1.1;
-
-    const getX = function(idx) { return data.length === 1 ? padL + plotW / 2 : padL + (idx / (data.length - 1)) * plotW; };
     const getY = function(val) { return padT + plotH - (val / maxVal) * plotH; };
 
-    ctx.font = '10px sans-serif';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
+    // 1. 固定在左側的 Y 軸畫布
+    const yCanvas = document.createElement('canvas');
+    yCanvas.width = yAxisW * dpr;
+    yCanvas.height = H * dpr;
+    yCanvas.style.width = yAxisW + 'px';
+    yCanvas.style.height = H + 'px';
+    yCanvas.style.flexShrink = '0';
+    yCanvas.style.borderRight = '1px solid #f1f5f9';
+    wrapper.appendChild(yCanvas);
+
+    const yCtx = yCanvas.getContext('2d');
+    yCtx.scale(dpr, dpr);
+    yCtx.font = '10px sans-serif';
+    yCtx.textAlign = 'right';
+    yCtx.textBaseline = 'middle';
+    yCtx.fillStyle = '#9ca3af';
     for (let g = 0; g <= 4; g++) {
       const val = (maxVal / 4) * g, y = getY(val);
       const labelWan = (val / 10000).toFixed(val >= 100000 ? 0 : 1) + '萬';
-      ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-      ctx.fillStyle = '#9ca3af'; ctx.fillText(labelWan, padL - 6, y);
+      yCtx.fillText(labelWan, yAxisW - 6, y);
     }
 
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    const step = Math.max(1, Math.ceil(data.length / 5));
+    // 2. 右側可左右滑動的捲動區
+    const scrollDiv = document.createElement('div');
+    scrollDiv.style.overflowX = 'auto';
+    scrollDiv.style.flex = '1';
+    scrollDiv.style.webkitOverflowScrolling = 'touch';
+    wrapper.appendChild(scrollDiv);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = scrollW * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = scrollW + 'px';
+    canvas.style.height = H + 'px';
+    canvas.style.display = 'block';
+    scrollDiv.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const getX = function(idx) { return 20 + idx * stepX; };
+
+    // 水平格線
+    for (let g = 0; g <= 4; g++) {
+      const y = getY((maxVal / 4) * g);
+      ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(scrollW, y); ctx.stroke();
+    }
+
+    // X 軸年月標籤（每期都清楚顯示）
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#6b7280';
     data.forEach(function(d, idx) {
-      if (idx % step === 0 || idx === data.length - 1) {
-        ctx.fillStyle = '#6b7280'; ctx.fillText(d.ymText.slice(2), getX(idx), H - 18);
-      }
+      ctx.fillText(d.ymText.slice(2), getX(idx), H - 18);
     });
 
+    // 累積成本線（灰色）
     if (data.length > 1) {
-      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1.8; ctx.setLineDash(new Array());
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
       ctx.beginPath();
       data.forEach(function(d, idx) { idx === 0 ? ctx.moveTo(getX(idx), getY(d.cumInvested)) : ctx.lineTo(getX(idx), getY(d.cumInvested)); });
       ctx.stroke();
 
-      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]);
+      // 策略資產市值線（藍色）
+      ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2.5;
       ctx.beginPath();
-      data.forEach(function(d, idx) { idx === 0 ? ctx.moveTo(getX(idx), getY(d.target)) : ctx.lineTo(getX(idx), getY(d.target)); });
-      ctx.stroke();
-      ctx.setLineDash(new Array());
-
-      ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2.4; ctx.beginPath();
-      let started = false;
       data.forEach(function(d, idx) {
-        if (d.hasVal) { !started ? (ctx.moveTo(getX(idx), getY(d.postActual)), started = true) : ctx.lineTo(getX(idx), getY(d.postActual)); }
+        const val = d.hasVal ? d.postActual : d.target;
+        idx === 0 ? ctx.moveTo(getX(idx), getY(val)) : ctx.lineTo(getX(idx), getY(val));
       });
       ctx.stroke();
     }
 
+    // 繪製圓點（已輸入為實心藍點，未輸入為空心橘點）
     chartHitPoints = new Array();
     data.forEach(function(d, idx) {
-      const x = getX(idx), y = d.hasVal ? getY(d.postActual) : getY(d.target);
+      const x = getX(idx), val = d.hasVal ? d.postActual : d.target, y = getY(val);
       chartHitPoints.push({ x: x, y: y, idx: idx });
-      ctx.beginPath(); ctx.arc(x, y, d.hasVal ? 4.5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = d.hasVal ? '#1a73e8' : '#f59e0b'; ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = d.hasVal ? '#1a73e8' : '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = d.hasVal ? '#ffffff' : '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
     });
+
+    // 自動捲動到最右邊（最新一期）
+    setTimeout(function() { scrollDiv.scrollLeft = scrollDiv.scrollWidth; }, 30);
 
     canvas.onclick = function(e) {
       const rect = canvas.getBoundingClientRect();
-      const clickX = (e.clientX - rect.left) * (W / rect.width);
+      const clickX = (e.clientX - rect.left) * (scrollW / rect.width);
       let closest = null, minDist = 9999;
       chartHitPoints.forEach(function(pt) { const dist = Math.abs(pt.x - clickX); if (dist < minDist) { minDist = dist; closest = pt; } });
-      if (closest && minDist < 30) {
+      if (closest && minDist < 22) {
         const d = allCalculatedData[closest.idx];
-        const actStr = d.hasVal ? formatMoney(d.postActual) : '未輸入';
+        const actStr = d.hasVal ? formatMoney(d.postActual) : formatMoney(d.target) + ' (預估)';
+        const diffNote = (d.hasVal && Math.abs(d.postActual - d.target) > 1) ? ' (目標' + formatMoney(d.target) + ')' : '';
         document.getElementById('chartTooltip').innerHTML =
           '<div style="width:100%;line-height:1.5;">' +
             '<div style="font-weight:700;color:#111827;margin-bottom:2px;">' + d.ymText + '（第 ' + d.period + ' 期）</div>' +
-            '<div style="font-size:0.75rem;">市值 <span style="color:#1a73e8;font-weight:700;">' + actStr +
-            '</span> ｜ 目標 ' + formatMoney(d.target) + ' ｜ 成本 ' + formatMoney(d.cumInvested) + '</div>' +
+            '<div style="font-size:0.75rem;">策略市值 <span style="color:#1a73e8;font-weight:700;">' + actStr + diffNote +
+            '</span> ｜ 成本 ' + formatMoney(d.cumInvested) + '</div>' +
           '</div>';
       }
     };
