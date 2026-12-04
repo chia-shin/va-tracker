@@ -21,12 +21,13 @@
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .ym-row { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 6px; }
     label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
     input[type="number"], select {
-      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 0.92rem; background: #fff; color: var(--text);
+      width: 100%; padding: 9px 8px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.92rem; background: #fff; color: var(--text); min-height: 38px;
     }
-    input[type="number"]:focus { outline: none; border-color: var(--primary); }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
     .stat-box { background: #f8fafc; border-radius: 8px; padding: 10px 6px; text-align: center; border: 1px solid #eef2f6; }
     .stat-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
     .stat-val { font-size: 0.92rem; font-weight: 700; color: #111827; }
@@ -39,7 +40,8 @@
     .period-item.active-buy { border-left-color: var(--buy); }
     .period-item.active-sell { border-left-color: var(--sell); }
     .p-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .p-title { font-weight: 700; font-size: 0.95rem; }
+    .p-title { font-weight: 700; font-size: 0.95rem; color: #111827; }
+    .p-sub-period { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
     .p-target { font-size: 0.85rem; color: var(--muted); }
     .p-target strong { color: #111827; }
     .p-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 10px; align-items: center; }
@@ -60,9 +62,18 @@
   <h1>📈 定期定值計算機 (VA)</h1>
 
   <div class="card">
-    <div style="margin-bottom: 10px;">
-      <label>初始投入金額 / 起始底倉 (元)</label>
-      <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
+    <div class="grid-2" style="margin-bottom: 10px;">
+      <div>
+        <label>初始年月 (第1期)</label>
+        <div class="ym-row">
+          <select id="startYear" onchange="saveAndRender()"></select>
+          <select id="startMonth" onchange="saveAndRender()"></select>
+        </div>
+      </div>
+      <div>
+        <label>初始投入 / 底倉 (元)</label>
+        <input type="number" id="initialValue" value="0" step="10000" oninput="saveAndRender()" />
+      </div>
     </div>
     <div class="grid-2" style="margin-bottom: 10px;">
       <div>
@@ -116,8 +127,10 @@
     <button class="btn-reset" onclick="resetAll()">清空重設</button>
   </div>
 <script>
-  const STORAGE_KEY = 'va_tracker_data_v3';
+  const STORAGE_KEY = 'va_tracker_data_v5';
   let state = {
+    startYear: 2026,
+    startMonth: 12,
     initialValue: 0,
     monthlyAdd: 20000,
     annualRate: 10,
@@ -127,13 +140,33 @@
     values: {}
   };
 
+  function initDropdowns() {
+    const ySel = document.getElementById('startYear');
+    const mSel = document.getElementById('startMonth');
+    for (let y = 2015; y <= 2040; y++) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.text = y + '年';
+      ySel.appendChild(opt);
+    }
+    for (let m = 1; m <= 12; m++) {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.text = m + '月';
+      mSel.appendChild(opt);
+    }
+  }
+
   function loadState() {
+    initDropdowns();
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
         state = Object.assign({}, state, JSON.parse(saved));
       } catch (e) {}
     }
+    document.getElementById('startYear').value = state.startYear || 2026;
+    document.getElementById('startMonth').value = state.startMonth || 12;
     document.getElementById('initialValue').value = state.initialValue;
     document.getElementById('monthlyAdd').value = state.monthlyAdd;
     document.getElementById('annualRate').value = state.annualRate;
@@ -142,6 +175,8 @@
   }
 
   function saveAndRender() {
+    state.startYear = parseInt(document.getElementById('startYear').value, 10) || 2026;
+    state.startMonth = parseInt(document.getElementById('startMonth').value, 10) || 12;
     state.initialValue = parseFloat(document.getElementById('initialValue').value) || 0;
     state.monthlyAdd = parseFloat(document.getElementById('monthlyAdd').value) || 0;
     state.annualRate = parseFloat(document.getElementById('annualRate').value) || 0;
@@ -165,6 +200,14 @@
     return '$' + Math.round(num).toLocaleString('en-US');
   }
 
+  function getPeriodLabel(startYear, startMonth, periodIndex) {
+    const totalMonths = (startYear * 12 + (startMonth - 1)) + (periodIndex - 1);
+    const y = Math.floor(totalMonths / 12);
+    const m = (totalMonths % 12) + 1;
+    const mStr = m < 10 ? '0' + m : '' + m;
+    return y + '/' + mStr;
+  }
+
   function render() {
     const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
     document.getElementById('monthlyRateText').innerText = (r * 100).toFixed(4) + '%';
@@ -184,6 +227,7 @@
         : prevTarget * (1 + r) + state.monthlyAdd;
       prevTarget = target;
 
+      const ymText = getPeriodLabel(state.startYear, state.startMonth, i);
       const hasVal = state.values[i] !== undefined && !isNaN(state.values[i]);
       const actual = hasVal ? state.values[i] : '';
 
@@ -231,7 +275,7 @@
       item.className = cardClass;
       item.innerHTML =
         '<div class="p-header">' +
-          '<span class="p-title">第 ' + i + ' 個月</span>' +
+          '<span class="p-title">' + ymText + ' <span class="p-sub-period">(第 ' + i + ' 期)</span></span>' +
           '<span class="p-target">目標市值：<strong>' + formatMoney(target) + '</strong></span>' +
         '</div>' +
         '<div class="p-body">' +
@@ -266,8 +310,14 @@
   function resetAll() {
     if (confirm('確定要清空所有已輸入的市值紀錄並恢復預設參數嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
-      state = { initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 24, values: {} };
-      loadState();
+      state = { startYear: 2026, startMonth: 12, initialValue: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', periods: 24, values: {} };
+      document.getElementById('startYear').value = 2026;
+      document.getElementById('startMonth').value = 12;
+      document.getElementById('initialValue').value = 0;
+      document.getElementById('monthlyAdd').value = 20000;
+      document.getElementById('annualRate').value = 10;
+      document.getElementById('maxBuy').value = 0;
+      document.getElementById('sellMode').value = 'sell';
       render();
     }
   }
