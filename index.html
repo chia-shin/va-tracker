@@ -57,11 +57,15 @@
     }
     .period-item.active-buy { border-left-color: var(--buy); }
     .period-item.active-sell { border-left-color: var(--sell); }
-    .p-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-    .p-title { font-weight: 700; font-size: 0.95rem; color: #111827; }
-    .p-sub-period { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-left: 4px; }
-    .p-target { font-size: 0.85rem; color: var(--muted); }
+    .p-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
+    .p-title { font-weight: 700; font-size: 0.95rem; color: #111827; white-space: nowrap; }
+    .p-sub-period { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-left: 2px; }
+    .p-target { font-size: 0.82rem; color: var(--muted); text-align: right; }
     .p-target strong { color: #111827; }
+    .rate-tag {
+      display: inline-block; background: #f1f5f9; color: #475569; font-size: 0.68rem;
+      padding: 1px 5px; border-radius: 4px; margin-left: 4px; vertical-align: middle;
+    }
     .p-body { display: grid; grid-template-columns: 1.05fr 1fr; gap: 10px; align-items: center; }
     .action-box { text-align: right; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
     .action-badge { display: inline-block; padding: 6px 10px; border-radius: 6px; font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
@@ -92,6 +96,10 @@
     .btn-reset-full {
       width: 100%; margin-top: 10px; padding: 9px; border: 1px solid #fecaca;
       background: #fff5f5; color: #b91c1c; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-recalc-period {
+      width: 100%; margin-top: 10px; padding: 8px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #334155; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
     }
     .list-hint { font-size: 0.75rem; color: var(--muted); text-align: center; margin-bottom: 8px; }
     .modal-overlay {
@@ -126,6 +134,10 @@
     .overview-box {
       width: 100%; border: 1px solid #f1f5f9; border-radius: 8px; overflow: hidden; background: #fff;
     }
+    .hint-note {
+      font-size: 0.72rem; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd;
+      padding: 6px 8px; border-radius: 6px; margin-top: 8px; line-height: 1.4;
+    }
   </style>
 </head>
 <body>
@@ -149,7 +161,9 @@
     feeDiscount: 100,
     taxRate: 0.001,
     periods: 1,
-    values: {}
+    values: {},
+    targets: {}, // 鎖定各期歷史目標市值（既往不咎）
+    rates: {}    // 鎖定各期套用的年化報酬率 (%)
   };
 
   function buildAppLayout() {
@@ -182,6 +196,7 @@
             '<div><label>賣出證交稅率 (ETF 0.1%)</label><select id="taxRate" onchange="saveAndRender()"><option value="0.001">ETF (0.1%)</option><option value="0.003">一般個股 (0.3%)</option><option value="0">不計稅費 (0%)</option></select></div>' +
           '</div>' +
           '<div style="font-size:0.75rem;color:var(--muted);margin-top:8px;text-align:right;">換算精準複利月利率：<strong id="monthlyRateText">0.7974%</strong></div>' +
+          '<div class="hint-note">💡 調整「預期年化報酬率」採<strong>既往不咎</strong>原則：已輸入市值的過去期數將保留當時鎖定的目標市值，僅影響尚未輸入或未來新增的期數。</div>' +
           '<div class="backup-box">' +
             '<label>💾 跨裝置資料備份與還原（換手機必備）</label>' +
             '<input type="text" id="backupText" placeholder="按複製備份碼產生；或在此貼上備份碼後按還原" style="font-size:0.75rem;" />' +
@@ -218,7 +233,6 @@
           '</div>' +
         '</div>' +
       '</div>' +
-
       '<div id="searchModal" class="modal-overlay" onclick="if(event.target===this) closeSearchModal()">' +
         '<div class="modal-box">' +
           '<div class="modal-header"><span class="modal-title">🔍 查詢 / 修改歷史期數</span><button type="button" class="btn-close" onclick="closeSearchModal()">關閉</button></div>' +
@@ -227,6 +241,7 @@
         '</div>' +
       '</div>';
   }
+
   function initDropdowns() {
     const ySel = document.getElementById('startYear');
     const mSel = document.getElementById('startMonth');
@@ -276,6 +291,39 @@
     applySettingsVisibility();
   }
 
+  // 確保舊資料或新增期數的目標市值快照完整
+  function ensureSnapshotIntegrity() {
+    if (!state.targets) state.targets = {};
+    if (!state.rates) state.rates = {};
+    const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
+    let prevTarget = state.initialValue;
+    let changed = false;
+
+    for (let i = 1; i <= state.periods; i++) {
+      const hasVal = state.values[i] !== undefined && !isNaN(state.values[i]);
+      if (state.targets[i] !== undefined && !isNaN(state.targets[i])) {
+        // 已經鎖定的期數：直接沿用當時鎖定的目標市值
+        prevTarget = state.targets[i];
+      } else {
+        // 尚未鎖定的期數：依前期目標市值與目前設定的年化報酬率計算
+        const calcTarget = i === 1
+          ? state.initialValue + state.monthlyAdd
+          : prevTarget * (1 + r) + state.monthlyAdd;
+        prevTarget = calcTarget;
+
+        // 只要該期「已輸入實際市值」或「不是最新一期（屬於過去期數）」，就將其鎖定
+        if (hasVal || i < state.periods) {
+          state.targets[i] = calcTarget;
+          state.rates[i] = state.annualRate;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+  }
+
   function loadState() {
     buildAppLayout();
     initDropdowns();
@@ -285,6 +333,7 @@
         state = Object.assign({}, state, JSON.parse(saved));
       } catch (e) {}
     }
+    ensureSnapshotIntegrity();
     syncInputsFromState();
   }
 
@@ -294,12 +343,20 @@
     state.initialValue = parseFloat(document.getElementById('initialValue').value) || 0;
     state.initialCost = parseFloat(document.getElementById('initialCost').value) || 0;
     state.monthlyAdd = parseFloat(document.getElementById('monthlyAdd').value) || 0;
-    state.annualRate = parseFloat(document.getElementById('annualRate').value) || 0;
+    const rateInput = parseFloat(document.getElementById('annualRate').value);
+    state.annualRate = isNaN(rateInput) ? 0 : rateInput;
     state.maxBuy = parseFloat(document.getElementById('maxBuy').value) || 0;
     state.sellMode = document.getElementById('sellMode').value;
     const discVal = parseFloat(document.getElementById('feeDiscount').value);
     state.feeDiscount = isNaN(discVal) ? 100 : discVal;
     state.taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+
+    // 若第 1 期尚未輸入市值，允許同步更新第 1 期的初始目標市值
+    if (state.periods === 1 && (state.values[1] === undefined || isNaN(state.values[1]))) {
+      delete state.targets[1];
+      delete state.rates[1];
+    }
+
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     render();
   }
@@ -307,14 +364,46 @@
   function updateActualValue(period, valStr, fromModal) {
     if (valStr === '' || valStr === null) {
       delete state.values[period];
+      // 若清空的是最新一期，解除鎖定讓它可隨設定即時預覽
+      if (period === state.periods) {
+        delete state.targets[period];
+        delete state.rates[period];
+      }
     } else {
       state.values[period] = parseFloat(valStr);
+      // 一旦輸入該期實際市值，立刻把當下計算出的目標市值與年化報酬率鎖定下來（既往不咎）
+      const found = allCalculatedData.find(function(item) { return item.period === period; });
+      if (found && (state.targets[period] === undefined || isNaN(state.targets[period]))) {
+        state.targets[period] = found.target;
+        state.rates[period] = state.annualRate;
+      }
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     render();
     if (fromModal) {
       renderSearchDetail();
     }
+  }
+
+  // 在查詢視窗中手動用「目前設定的年化報酬率」重算單一歷史期數
+  function unlockAndRecalcPeriod(period) {
+    const targetObj = allCalculatedData.find(function(item) { return item.period === period; });
+    if (!targetObj) return;
+    if (!confirm('確定要用目前設定的年化報酬率 (' + state.annualRate + '%) 重新計算 ' + targetObj.ymText + '（第 ' + period + ' 期）的目標市值嗎？')) {
+      return;
+    }
+    const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
+    const prevObj = allCalculatedData.find(function(item) { return item.period === period - 1; });
+    const prevTarget = period === 1 ? state.initialValue : (prevObj ? prevObj.target : state.initialValue);
+    const newTarget = period === 1
+      ? state.initialValue + state.monthlyAdd
+      : prevTarget * (1 + r) + state.monthlyAdd;
+
+    state.targets[period] = newTarget;
+    state.rates[period] = state.annualRate;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+    renderSearchDetail();
   }
 
   function formatMoney(num) {
@@ -352,12 +441,23 @@
       : '輸入目前市值';
 
     const modalFlag = fromModal ? 'true' : 'false';
+    const rateBadge = d.appliedRate !== undefined
+      ? '<span class="rate-tag" title="該期套用年化報酬率">' + d.appliedRate + '%</span>'
+      : '';
+
+    let recalcBtnHtml = '';
+    if (fromModal && d.isLocked && d.appliedRate !== state.annualRate) {
+      recalcBtnHtml =
+        '<button type="button" class="btn-recalc-period" onclick="unlockAndRecalcPeriod(' + d.period + ')">' +
+          '🔄 改用目前設定 (' + state.annualRate + '%) 重算本期目標' +
+        '</button>';
+    }
 
     return (
       '<div class="' + cardClass + '" style="' + (fromModal ? 'margin-bottom:0;' : '') + '">' +
         '<div class="p-header">' +
           '<span class="p-title">' + d.ymText + ' <span class="p-sub-period">(第 ' + d.period + ' 期)</span></span>' +
-          '<span class="p-target">目標市值：<strong>' + formatMoney(d.target) + '</strong></span>' +
+          '<span class="p-target">目標：<strong>' + formatMoney(d.target) + '</strong>' + rateBadge + '</span>' +
         '</div>' +
         '<div class="p-body">' +
           '<div>' +
@@ -366,9 +466,11 @@
           '</div>' +
           '<div class="action-box">' + actionHtml + subHtml + '</div>' +
         '</div>' +
+        recalcBtnHtml +
       '</div>'
     );
   }
+
   function render() {
     const r = Math.pow(1 + state.annualRate / 100, 1 / 12) - 1;
     document.getElementById('monthlyRateText').innerText = (r * 100).toFixed(4) + '%';
@@ -378,7 +480,7 @@
     const addWan = (state.monthlyAdd / 10000).toFixed(state.monthlyAdd % 10000 === 0 ? 0 : 1);
     const discLabel = state.feeDiscount === 100 ? '無折' : (state.feeDiscount / 10) + '折';
     document.getElementById('settingsSummary').innerHTML =
-      '起始 <strong>' + startLabel + '</strong> ｜ <strong>+' + addWan + '萬/月</strong> ｜ 稅費 <strong>' + discLabel + '</strong>';
+      '起始 <strong>' + startLabel + '</strong> ｜ <strong>+' + addWan + '萬/月</strong> ｜ 年化 <strong>' + state.annualRate + '%</strong> ｜ <strong>' + discLabel + '</strong>';
 
     const nextPeriod = state.periods + 1;
     const nextYm = getPeriodLabel(state.startYear, state.startMonth, nextPeriod);
@@ -393,6 +495,9 @@
       delBtn.innerText = '↩️ 刪第' + state.periods + '期';
     }
 
+    if (!state.targets) state.targets = {};
+    if (!state.rates) state.rates = {};
+
     let prevTarget = state.initialValue;
     let cumInvested = state.initialCost;
     let latestActual = null;
@@ -401,9 +506,11 @@
     allCalculatedData = new Array();
 
     for (let i = 1; i <= state.periods; i++) {
-      const target = i === 1
-        ? state.initialValue + state.monthlyAdd
-        : prevTarget * (1 + r) + state.monthlyAdd;
+      const isLocked = state.targets[i] !== undefined && !isNaN(state.targets[i]);
+      const target = isLocked
+        ? state.targets[i]
+        : (i === 1 ? state.initialValue + state.monthlyAdd : prevTarget * (1 + r) + state.monthlyAdd);
+      const appliedRate = isLocked && state.rates[i] !== undefined ? state.rates[i] : state.annualRate;
       prevTarget = target;
 
       const ymText = getPeriodLabel(state.startYear, state.startMonth, i);
@@ -431,11 +538,14 @@
         latestActual = postActual;
         latestTargetForStat = target;
         latestCumInvested = cumInvested;
+      } else if (i === state.periods) {
+        // 若最新一期尚未輸入市值，頂部統計卡片仍顯示最新一期的目標基準線
+        latestTargetForStat = target;
       }
 
       allCalculatedData.push({
-        period: i, ymText: ymText, target: target, hasVal: hasVal,
-        actual: actual, postActual: postActual, diff: diff, cumInvested: cumInvested
+        period: i, ymText: ymText, target: target, appliedRate: appliedRate, isLocked: isLocked,
+        hasVal: hasVal, actual: actual, postActual: postActual, diff: diff, cumInvested: cumInvested
       });
     }
 
@@ -469,6 +579,7 @@
       feeSubEl.innerText = '已扣賣出稅費';
     }
   }
+
   let chartHitPoints = new Array();
 
   function openChartModal() {
@@ -506,7 +617,6 @@
     maxVal = (maxVal <= 0 ? 100000 : maxVal) * 1.1;
     const getY = function(val) { return padT + plotH - (val / maxVal) * plotH; };
 
-    // 1. 固定在左側的 Y 軸畫布
     const yCanvas = document.createElement('canvas');
     yCanvas.width = yAxisW * dpr;
     yCanvas.height = H * dpr;
@@ -528,7 +638,6 @@
       yCtx.fillText(labelWan, yAxisW - 6, y);
     }
 
-    // 2. 右側可左右滑動的捲動區
     const scrollDiv = document.createElement('div');
     scrollDiv.style.overflowX = 'auto';
     scrollDiv.style.flex = '1';
@@ -547,14 +656,12 @@
     ctx.scale(dpr, dpr);
     const getX = function(idx) { return 20 + idx * stepX; };
 
-    // 水平格線
     for (let g = 0; g <= 4; g++) {
       const y = getY((maxVal / 4) * g);
       ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(scrollW, y); ctx.stroke();
     }
 
-    // X 軸年月標籤
     ctx.font = '10px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -563,14 +670,12 @@
       ctx.fillText(d.ymText.slice(2), getX(idx), H - 18);
     });
 
-    // 累積成本線（灰色）
     if (data.length > 1) {
       ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
       ctx.beginPath();
       data.forEach(function(d, idx) { idx === 0 ? ctx.moveTo(getX(idx), getY(d.cumInvested)) : ctx.lineTo(getX(idx), getY(d.cumInvested)); });
       ctx.stroke();
 
-      // 策略資產市值線（藍色）
       ctx.strokeStyle = '#1a73e8'; ctx.lineWidth = 2.5;
       ctx.beginPath();
       data.forEach(function(d, idx) {
@@ -580,7 +685,6 @@
       ctx.stroke();
     }
 
-    // 繪製圓點
     chartHitPoints = new Array();
     data.forEach(function(d, idx) {
       const x = getX(idx), val = d.hasVal ? d.postActual : d.target, y = getY(val);
@@ -606,7 +710,7 @@
         const diffNote = (d.hasVal && Math.abs(d.postActual - d.target) > 1) ? ' (目標' + formatMoney(d.target) + ')' : '';
         document.getElementById('chartTooltip').innerHTML =
           '<div style="width:100%;line-height:1.5;">' +
-            '<div style="font-weight:700;color:#111827;margin-bottom:2px;">' + d.ymText + '（第 ' + d.period + ' 期）</div>' +
+            '<div style="font-weight:700;color:#111827;margin-bottom:2px;">' + d.ymText + '（第 ' + d.period + ' 期｜年化 ' + d.appliedRate + '%）</div>' +
             '<div style="font-size:0.75rem;">策略市值 <span style="color:#1a73e8;font-weight:700;">' + actStr + diffNote +
             '</span> ｜ 成本 ' + formatMoney(d.cumInvested) + '</div>' +
           '</div>';
@@ -658,7 +762,6 @@
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
 
-    // Y 軸標籤與水平輔助線（僅顯示 0%、50%、100% 三條，保持簡潔）
     ctx.font = '9.5px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -677,7 +780,6 @@
       ctx.fillText(labelWan, padL - 5, y);
     }
 
-    // X 軸首尾年月標示
     ctx.fillStyle = '#6b7280';
     ctx.textBaseline = 'top';
     if (data.length === 1) {
@@ -690,7 +792,6 @@
       ctx.fillText(data[data.length - 1].ymText, W - padR, H - 15);
     }
 
-    // 累積成本線（灰色）
     if (data.length > 1) {
       ctx.strokeStyle = '#9ca3af';
       ctx.lineWidth = 1.6;
@@ -701,7 +802,6 @@
       });
       ctx.stroke();
 
-      // 策略資產市值線（藍色）+ 淡藍漸層面積
       ctx.strokeStyle = '#1a73e8';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -712,7 +812,6 @@
       });
       ctx.stroke();
 
-      // 市值下方淡色面積填滿
       ctx.lineTo(getX(data.length - 1), padT + plotH);
       ctx.lineTo(getX(0), padT + plotH);
       ctx.closePath();
@@ -720,7 +819,6 @@
       ctx.fill();
     }
 
-    // 僅標記起點與終點圓點，避免期數多時遮擋曲線
     const keyIndices = data.length === 1 ? [0] : [0, data.length - 1];
     keyIndices.forEach(function(idx) {
       const d = data[idx];
@@ -753,6 +851,7 @@
       if (!parsed || typeof parsed.periods !== 'number' || !parsed.values) throw new Error();
       if (confirm('確定要還原這份備份資料嗎？（將覆蓋目前的紀錄）')) {
         state = Object.assign({}, state, parsed);
+        ensureSnapshotIntegrity();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         syncInputsFromState(); render();
         document.getElementById('backupText').value = '';
@@ -781,20 +880,33 @@
     if (found) document.getElementById('searchDetailContainer').innerHTML = buildCardHtml(found, true);
   }
 
-  function addNextPeriod() { state.periods += 1; saveAndRender(); }
+  function addNextPeriod() {
+    // 新增下一期前，先鎖定當前最後一期的目標市值與年化報酬率，確保成為既定歷史
+    const currentLast = allCalculatedData.find(function(item) { return item.period === state.periods; });
+    if (currentLast && (state.targets[state.periods] === undefined || isNaN(state.targets[state.periods]))) {
+      state.targets[state.periods] = currentLast.target;
+      state.rates[state.periods] = state.annualRate;
+    }
+    state.periods += 1;
+    saveAndRender();
+  }
 
   function removeLatestPeriod() {
     if (state.periods <= 1) return;
     const latestP = state.periods, latestYm = getPeriodLabel(state.startYear, state.startMonth, latestP);
     if (confirm('確定要刪除最新的 ' + latestYm + '（第 ' + latestP + ' 期）嗎？')) {
-      delete state.values[latestP]; state.periods -= 1; saveAndRender();
+      delete state.values[latestP];
+      delete state.targets[latestP];
+      delete state.rates[latestP];
+      state.periods -= 1;
+      saveAndRender();
     }
   }
 
   function resetAll() {
     if (confirm('確定要清空所有已輸入的市值紀錄並恢復為第 1 期嗎？')) {
       localStorage.removeItem(STORAGE_KEY);
-      state = { settingsOpen: true, startYear: 2026, startMonth: 12, initialValue: 0, initialCost: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', feeDiscount: 100, taxRate: 0.001, periods: 1, values: {} };
+      state = { settingsOpen: true, startYear: 2026, startMonth: 12, initialValue: 0, initialCost: 0, monthlyAdd: 20000, annualRate: 10, maxBuy: 0, sellMode: 'sell', feeDiscount: 100, taxRate: 0.001, periods: 1, values: {}, targets: {}, rates: {} };
       syncInputsFromState(); render();
     }
   }
