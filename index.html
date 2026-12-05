@@ -29,7 +29,7 @@
     h1 { font-size: 1.15rem; margin: 0 0 10px 0; text-align: center; color: #111827; }
     .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
     .ym-row { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 6px; }
     label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
     input, select {
@@ -51,19 +51,22 @@
     .settings-body { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; }
     .settings-body.open { display: block; }
 
-    /* 三欄統計盒：防止窄螢幕溢出 */
+    /* 三欄統計盒：防止窄螢幕溢出與省略號截斷 */
     .stat-box {
-      background: #f8fafc; border-radius: 8px; padding: 9px 4px; text-align: center; border: 1px solid #eef2f6;
+      background: #f8fafc; border-radius: 8px; padding: 9px 3px; text-align: center; border: 1px solid #eef2f6;
       display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0;
     }
     .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
     .stat-val {
-      font-size: clamp(0.84rem, 3.6vw, 0.98rem); font-weight: 700; color: #111827;
-      white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+      font-size: clamp(0.82rem, 3.5vw, 0.96rem); font-weight: 700; color: #111827;
+      white-space: nowrap; letter-spacing: -0.02em;
+    }
+    .stat-val.compact-lg {
+      font-size: clamp(0.74rem, 3.1vw, 0.88rem);
     }
     .stat-sub {
-      font-size: 0.65rem; color: var(--muted); margin-top: 3px;
-      white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+      font-size: 0.64rem; color: var(--muted); margin-top: 3px;
+      white-space: nowrap; letter-spacing: -0.01em;
     }
     .profit-pos { color: var(--buy); }
     .profit-neg { color: var(--sell); }
@@ -238,7 +241,7 @@
           '<button type="button" class="btn-reset-full" onclick="resetAll()">⚠️ 清空全部紀錄並恢復初始設定</button>' +
         '</div>' +
       '</div>' +
-      '<div class="card"><div class="grid-3">' +
+      '<div class="card" style="padding:10px 8px;"><div class="grid-3">' +
         '<div class="stat-box"><div class="stat-label">累積淨投入</div><div class="stat-val" id="totalInvested">$0</div><div class="stat-sub" id="investedSub">含買進手續費</div></div>' +
         '<div class="stat-box"><div class="stat-label">最新目標</div><div class="stat-val" id="latestTarget">$20,000</div><div class="stat-sub">策略基準線</div></div>' +
         '<div class="stat-box"><div class="stat-label">預估淨損益</div><div class="stat-val" id="totalProfit">-</div><div class="stat-sub" id="estFeeSub">已扣賣出稅費</div></div>' +
@@ -442,6 +445,18 @@
     return '$' + rounded.toLocaleString('en-US');
   }
 
+  // 三欄統計框專用：百萬以上自動縮寫為「萬」單位，避免窄螢幕出現 ...
+  function formatStatMoney(num, showPlusSign) {
+    const rounded = Math.round(num);
+    const absVal = Math.abs(rounded);
+    const sign = rounded < 0 ? '-' : (showPlusSign && rounded > 0 ? '+' : '');
+    if (absVal >= 1000000) {
+      const wan = (absVal / 10000).toFixed(1).replace(/\.0$/, '');
+      return sign + wan + '萬';
+    }
+    return sign + '$' + absVal.toLocaleString('en-US');
+  }
+
   function formatWan(val) {
     const wan = val / 10000;
     const absWan = Math.abs(wan);
@@ -602,7 +617,7 @@
 
     const investedEl = document.getElementById('totalInvested');
     const investedSubEl = document.getElementById('investedSub');
-    investedEl.innerText = formatMoney(latestCumInvested);
+    investedEl.innerText = formatStatMoney(latestCumInvested, false);
     if (latestActual !== null && latestCumInvested <= 0) {
       investedEl.className = 'stat-val profit-pos';
       investedSubEl.innerText = '已全數回收本金';
@@ -611,7 +626,7 @@
       investedSubEl.innerText = '含買進手續費';
     }
 
-    document.getElementById('latestTarget').innerText = formatMoney(latestTargetForStat);
+    document.getElementById('latestTarget').innerText = formatStatMoney(latestTargetForStat, false);
     const profitEl = document.getElementById('totalProfit');
     const feeSubEl = document.getElementById('estFeeSub');
 
@@ -620,7 +635,7 @@
       const estSellTax = (latestActual > 0 && state.taxRate > 0) ? Math.floor(latestActual * state.taxRate) : 0;
       const totalEstSellCost = estSellFee + estSellTax;
       const netProfit = latestActual - latestCumInvested - totalEstSellCost;
-      profitEl.innerText = (netProfit >= 0 ? '+' : '') + formatMoney(netProfit);
+      profitEl.innerText = formatStatMoney(netProfit, true);
       profitEl.className = 'stat-val ' + (netProfit >= 0 ? 'profit-pos' : 'profit-neg');
 
       if (latestCumInvested > 0) {
@@ -734,7 +749,6 @@
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(scrollW, y); ctx.stroke();
     }
 
-    // 若進入負成本區間，繪製 $0 零成本基準虛線
     if (bounds.hasNeg) {
       const zeroY = getY(0);
       ctx.save();
