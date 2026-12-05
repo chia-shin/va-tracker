@@ -21,68 +21,97 @@
       --border: #e5e7eb;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); padding-bottom: 40px; }
-    h1 { font-size: 1.2rem; margin: 0 0 12px 0; text-align: center; color: #111827; }
-    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0 auto; padding: 12px; background: var(--bg); color: var(--text);
+      padding-bottom: 40px; max-width: 520px; overflow-x: hidden;
+    }
+    h1 { font-size: 1.15rem; margin: 0 0 10px 0; text-align: center; color: #111827; }
+    .card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .ym-row { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 6px; }
-    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
     input, select {
-      width: 100%; padding: 9px 8px; border: 1px solid var(--border); border-radius: 8px;
+      width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px;
       font-size: 0.92rem; background: #fff; color: var(--text); min-height: 38px;
     }
     input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+    /* 參數摘要列：每個項目不拆字 */
     .settings-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .settings-summary { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+    .settings-summary { font-size: 0.78rem; color: var(--muted); line-height: 1.5; flex: 1; min-width: 0; }
+    .settings-summary .sum-chip { display: inline-block; white-space: nowrap; }
+    .settings-summary .sum-sep { color: #cbd5e1; margin: 0 3px; }
     .settings-summary strong { color: #111827; }
     .btn-toggle {
-      background: #f1f5f9; color: #334155; padding: 6px 11px; border-radius: 7px;
-      font-size: 0.8rem; font-weight: 600; border: 1px solid #e2e8f0; white-space: nowrap; cursor: pointer;
+      background: #f1f5f9; color: #334155; padding: 6px 10px; border-radius: 7px;
+      font-size: 0.78rem; font-weight: 600; border: 1px solid #e2e8f0; white-space: nowrap; cursor: pointer; flex-shrink: 0;
     }
     .settings-body { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f1f5f9; }
     .settings-body.open { display: block; }
+
+    /* 三欄統計盒：防止窄螢幕溢出 */
     .stat-box {
-      background: #f8fafc; border-radius: 8px; padding: 10px 6px; text-align: center; border: 1px solid #eef2f6;
-      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      background: #f8fafc; border-radius: 8px; padding: 9px 4px; text-align: center; border: 1px solid #eef2f6;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; min-width: 0;
     }
-    .stat-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
-    .stat-val { font-size: 0.95rem; font-weight: 700; color: #111827; white-space: nowrap; }
-    .stat-sub { font-size: 0.68rem; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+    .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; white-space: nowrap; }
+    .stat-val {
+      font-size: clamp(0.84rem, 3.6vw, 0.98rem); font-weight: 700; color: #111827;
+      white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stat-sub {
+      font-size: 0.65rem; color: var(--muted); margin-top: 3px;
+      white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    }
     .profit-pos { color: var(--buy); }
     .profit-neg { color: var(--sell); }
+    .zero-cost-tag { color: #d97706; font-weight: 600; }
+
+    /* 每期卡片 */
     .period-item {
-      background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 10px;
+      background: var(--card); border-radius: 10px; padding: 11px 12px; margin-bottom: 10px;
       border-left: 4px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .period-item.active-buy { border-left-color: var(--buy); }
     .period-item.active-sell { border-left-color: var(--sell); }
-    .p-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; }
-    .p-title { font-weight: 700; font-size: 0.95rem; color: #111827; white-space: nowrap; }
-    .p-sub-period { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-left: 2px; }
-    .p-target { font-size: 0.82rem; color: var(--muted); text-align: right; }
+    .p-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      flex-wrap: wrap; gap: 4px 8px; margin-bottom: 8px;
+    }
+    .p-title { font-weight: 700; font-size: 0.94rem; color: #111827; white-space: nowrap; }
+    .p-sub-period { font-size: 0.76rem; color: var(--muted); font-weight: 400; margin-left: 2px; }
+    .p-target { font-size: 0.82rem; color: var(--muted); white-space: nowrap; margin-left: auto; }
     .p-target strong { color: #111827; }
     .rate-tag {
       display: inline-block; background: #f1f5f9; color: #475569; font-size: 0.68rem;
       padding: 1px 5px; border-radius: 4px; margin-left: 4px; vertical-align: middle;
     }
-    .p-body { display: grid; grid-template-columns: 1.05fr 1fr; gap: 10px; align-items: center; }
-    .action-box { text-align: right; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
-    .action-badge { display: inline-block; padding: 6px 10px; border-radius: 6px; font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
+    .p-body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+    .action-box { text-align: right; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 0; }
+    .action-badge {
+      display: inline-block; padding: 6px 9px; border-radius: 6px; font-weight: 700;
+      font-size: clamp(0.8rem, 3.4vw, 0.88rem); white-space: nowrap; max-width: 100%;
+    }
     .badge-buy { background: #fef2f2; color: var(--buy); }
     .badge-sell { background: #f0fdf4; color: var(--sell); }
     .badge-hold { background: #f3f4f6; color: var(--muted); }
-    .sub-info { font-size: 0.72rem; color: var(--muted); margin-top: 5px; white-space: nowrap; }
-    .btn-row { display: flex; gap: 5px; margin-bottom: 10px; }
-    .btn-row button {
-      padding: 11px 4px; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
-      white-space: nowrap; display: flex; align-items: center; justify-content: center;
+    .sub-info { font-size: 0.7rem; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+
+    /* 操作按鈕區：上下兩層避免窄螢幕擠壓裁切 */
+    .btn-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+    .btn-sub-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .btn-group button {
+      padding: 10px 6px; border: none; border-radius: 8px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+      white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 3px;
     }
-    .btn-add { background: var(--primary); color: #fff; flex: 1.35; }
-    .btn-del { background: #fee2e2; color: #b91c1c; flex: 0.85; }
+    .btn-add { background: var(--primary); color: #fff; width: 100%; font-size: 0.9rem !important; padding: 11px 8px !important; }
+    .btn-del { background: #fee2e2; color: #b91c1c; }
     .btn-del:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
-    .btn-chart { background: #0284c7; color: #fff; flex: 0.72; }
-    .btn-search { background: #0f172a; color: #fff; flex: 0.72; }
+    .btn-chart { background: #0284c7; color: #fff; }
+    .btn-search { background: #0f172a; color: #fff; }
+
     .backup-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
     .backup-btns { display: flex; gap: 8px; margin-top: 6px; }
     .btn-backup {
@@ -101,22 +130,23 @@
       width: 100%; margin-top: 10px; padding: 8px; border: 1px solid #cbd5e1;
       background: #f8fafc; color: #334155; border-radius: 8px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
     }
-    .list-hint { font-size: 0.75rem; color: var(--muted); text-align: center; margin-bottom: 8px; }
+    .list-hint { font-size: 0.74rem; color: var(--muted); text-align: center; margin-bottom: 8px; }
     .modal-overlay {
       display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0,0,0,0.55); z-index: 999; align-items: center; justify-content: center; padding: 14px;
+      background: rgba(0,0,0,0.55); z-index: 999; align-items: center; justify-content: center; padding: 12px;
     }
     .modal-box {
-      background: #fff; border-radius: 14px; width: 100%; max-width: 440px; padding: 16px;
+      background: #fff; border-radius: 14px; width: 100%; max-width: 440px; padding: 14px;
       box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
     }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .modal-title { font-weight: 700; font-size: 1rem; color: #111827; }
-    .btn-close { background: #f3f4f6; color: #374151; padding: 6px 12px; font-size: 0.82rem; border-radius: 6px; border: none; cursor: pointer; }
-    .chart-legend { display: flex; justify-content: center; gap: 16px; font-size: 0.75rem; margin-bottom: 8px; color: #374151; }
+    .modal-title { font-weight: 700; font-size: 0.98rem; color: #111827; }
+    .btn-close { background: #f3f4f6; color: #374151; padding: 6px 12px; font-size: 0.8rem; border-radius: 6px; border: none; cursor: pointer; }
+    .chart-legend { display: flex; justify-content: center; gap: 14px; font-size: 0.75rem; margin-bottom: 8px; color: #374151; flex-wrap: wrap; }
     .legend-item { display: flex; align-items: center; gap: 5px; }
     .dot-actual { width: 12px; height: 3px; background: #1a73e8; display: inline-block; }
     .dot-cost { width: 12px; height: 3px; background: #9ca3af; display: inline-block; }
+    .dot-zero { width: 12px; height: 0; border-top: 1.5px dashed #f59e0b; display: inline-block; }
     .chart-scroll-box { display: flex; width: 100%; border: 1px solid #f1f5f9; border-radius: 8px; overflow: hidden; background: #fff; }
     .chart-tooltip {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px;
@@ -162,15 +192,15 @@
     taxRate: 0.001,
     periods: 1,
     values: {},
-    targets: {}, // 鎖定各期歷史目標市值（既往不咎）
-    rates: {}    // 鎖定各期套用的年化報酬率 (%)
+    targets: {},
+    rates: {}
   };
 
   function buildAppLayout() {
     const app = document.getElementById('app');
     app.innerHTML =
       '<h1>📈 定期定值計算機 (VA)</h1>' +
-      '<div class="card" style="padding:11px 14px;">' +
+      '<div class="card" style="padding:10px 12px;">' +
         '<div class="settings-bar">' +
           '<div class="settings-summary" id="settingsSummary">參數載入中...</div>' +
           '<button type="button" class="btn-toggle" id="toggleSettingsBtn" onclick="toggleSettings()">⚙️ 調整</button>' +
@@ -209,22 +239,28 @@
         '</div>' +
       '</div>' +
       '<div class="card"><div class="grid-3">' +
-        '<div class="stat-box"><div class="stat-label">累積淨投入</div><div class="stat-val" id="totalInvested">$0</div><div class="stat-sub">含買進手續費</div></div>' +
-        '<div class="stat-box"><div class="stat-label">最新目標市值</div><div class="stat-val" id="latestTarget">$20,000</div><div class="stat-sub">策略基準線</div></div>' +
+        '<div class="stat-box"><div class="stat-label">累積淨投入</div><div class="stat-val" id="totalInvested">$0</div><div class="stat-sub" id="investedSub">含買進手續費</div></div>' +
+        '<div class="stat-box"><div class="stat-label">最新目標</div><div class="stat-val" id="latestTarget">$20,000</div><div class="stat-sub">策略基準線</div></div>' +
         '<div class="stat-box"><div class="stat-label">預估淨損益</div><div class="stat-val" id="totalProfit">-</div><div class="stat-sub" id="estFeeSub">已扣賣出稅費</div></div>' +
       '</div></div>' +
-      '<div class="btn-row">' +
+      '<div class="btn-group">' +
         '<button type="button" class="btn-add" onclick="addNextPeriod()">+ 增加下一個月</button>' +
-        '<button type="button" class="btn-del" id="delLatestBtn" onclick="removeLatestPeriod()">↩️ 刪最新</button>' +
-        '<button type="button" class="btn-chart" onclick="openChartModal()">📈 走勢</button>' +
-        '<button type="button" class="btn-search" onclick="openSearchModal()">🔍 查詢</button>' +
+        '<div class="btn-sub-row">' +
+          '<button type="button" class="btn-del" id="delLatestBtn" onclick="removeLatestPeriod()">↩️ 刪最新</button>' +
+          '<button type="button" class="btn-chart" onclick="openChartModal()">📈 走勢</button>' +
+          '<button type="button" class="btn-search" onclick="openSearchModal()">🔍 查詢</button>' +
+        '</div>' +
       '</div>' +
       '<div id="listHint" class="list-hint"></div>' +
       '<div id="listContainer"></div>' +
       '<div id="chartModal" class="modal-overlay" onclick="if(event.target===this) closeChartModal()">' +
         '<div class="modal-box">' +
           '<div class="modal-header"><span class="modal-title">📈 資產歷史成長走勢圖</span><button type="button" class="btn-close" onclick="closeChartModal()">關閉</button></div>' +
-          '<div class="chart-legend"><span class="legend-item"><i class="dot-actual"></i>策略資產市值</span><span class="legend-item"><i class="dot-cost"></i>累積投入成本</span></div>' +
+          '<div class="chart-legend">' +
+            '<span class="legend-item"><i class="dot-actual"></i>策略資產市值</span>' +
+            '<span class="legend-item"><i class="dot-cost"></i>累積投入成本</span>' +
+            '<span class="legend-item" id="zeroLegendItem" style="display:none;"><i class="dot-zero"></i>零成本線</span>' +
+          '</div>' +
           '<div id="svgChartWrapper" class="chart-scroll-box"></div>' +
           '<div id="chartTooltip" class="chart-tooltip">左右滑動圖表，點擊圓點查看明細</div>' +
           '<div class="overview-section">' +
@@ -291,7 +327,6 @@
     applySettingsVisibility();
   }
 
-  // 確保舊資料或新增期數的目標市值快照完整
   function ensureSnapshotIntegrity() {
     if (!state.targets) state.targets = {};
     if (!state.rates) state.rates = {};
@@ -302,16 +337,13 @@
     for (let i = 1; i <= state.periods; i++) {
       const hasVal = state.values[i] !== undefined && !isNaN(state.values[i]);
       if (state.targets[i] !== undefined && !isNaN(state.targets[i])) {
-        // 已經鎖定的期數：直接沿用當時鎖定的目標市值
         prevTarget = state.targets[i];
       } else {
-        // 尚未鎖定的期數：依前期目標市值與目前設定的年化報酬率計算
         const calcTarget = i === 1
           ? state.initialValue + state.monthlyAdd
           : prevTarget * (1 + r) + state.monthlyAdd;
         prevTarget = calcTarget;
 
-        // 只要該期「已輸入實際市值」或「不是最新一期（屬於過去期數）」，就將其鎖定
         if (hasVal || i < state.periods) {
           state.targets[i] = calcTarget;
           state.rates[i] = state.annualRate;
@@ -351,7 +383,6 @@
     state.feeDiscount = isNaN(discVal) ? 100 : discVal;
     state.taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
 
-    // 若第 1 期尚未輸入市值，允許同步更新第 1 期的初始目標市值
     if (state.periods === 1 && (state.values[1] === undefined || isNaN(state.values[1]))) {
       delete state.targets[1];
       delete state.rates[1];
@@ -364,14 +395,12 @@
   function updateActualValue(period, valStr, fromModal) {
     if (valStr === '' || valStr === null) {
       delete state.values[period];
-      // 若清空的是最新一期，解除鎖定讓它可隨設定即時預覽
       if (period === state.periods) {
         delete state.targets[period];
         delete state.rates[period];
       }
     } else {
       state.values[period] = parseFloat(valStr);
-      // 一旦輸入該期實際市值，立刻把當下計算出的目標市值與年化報酬率鎖定下來（既往不咎）
       const found = allCalculatedData.find(function(item) { return item.period === period; });
       if (found && (state.targets[period] === undefined || isNaN(state.targets[period]))) {
         state.targets[period] = found.target;
@@ -385,7 +414,6 @@
     }
   }
 
-  // 在查詢視窗中手動用「目前設定的年化報酬率」重算單一歷史期數
   function unlockAndRecalcPeriod(period) {
     const targetObj = allCalculatedData.find(function(item) { return item.period === period; });
     if (!targetObj) return;
@@ -407,7 +435,17 @@
   }
 
   function formatMoney(num) {
-    return '$' + Math.round(num).toLocaleString('en-US');
+    const rounded = Math.round(num);
+    if (rounded < 0) {
+      return '-$' + Math.abs(rounded).toLocaleString('en-US');
+    }
+    return '$' + rounded.toLocaleString('en-US');
+  }
+
+  function formatWan(val) {
+    const wan = val / 10000;
+    const absWan = Math.abs(wan);
+    return (absWan >= 10 ? wan.toFixed(0) : wan.toFixed(1)) + '萬';
   }
 
   function getPeriodLabel(startYear, startMonth, periodIndex) {
@@ -433,11 +471,12 @@
       } else {
         actionHtml = '<span class="action-badge badge-hold">不動作 ($0)</span>';
       }
-      subHtml = '<div class="sub-info">累積成本：' + formatMoney(d.cumInvested) + '</div>';
+      const zeroBadge = d.cumInvested <= 0 ? ' <span class="zero-cost-tag">(零成本)</span>' : '';
+      subHtml = '<div class="sub-info">累積成本：' + formatMoney(d.cumInvested) + zeroBadge + '</div>';
     }
 
     const placeholderText = d.period === 1
-      ? (state.initialValue > 0 ? '目前底倉 (如 ' + state.initialValue + ')' : '首次請輸入 0')
+      ? (state.initialValue > 0 ? '底倉 ' + state.initialValue : '首次請輸入 0')
       : '輸入目前市值';
 
     const modalFlag = fromModal ? 'true' : 'false';
@@ -456,7 +495,7 @@
     return (
       '<div class="' + cardClass + '" style="' + (fromModal ? 'margin-bottom:0;' : '') + '">' +
         '<div class="p-header">' +
-          '<span class="p-title">' + d.ymText + ' <span class="p-sub-period">(第 ' + d.period + ' 期)</span></span>' +
+          '<span class="p-title">' + d.ymText + ' <span class="p-sub-period">(第' + d.period + '期)</span></span>' +
           '<span class="p-target">目標：<strong>' + formatMoney(d.target) + '</strong>' + rateBadge + '</span>' +
         '</div>' +
         '<div class="p-body">' +
@@ -480,11 +519,14 @@
     const addWan = (state.monthlyAdd / 10000).toFixed(state.monthlyAdd % 10000 === 0 ? 0 : 1);
     const discLabel = state.feeDiscount === 100 ? '無折' : (state.feeDiscount / 10) + '折';
     document.getElementById('settingsSummary').innerHTML =
-      '起始 <strong>' + startLabel + '</strong> ｜ <strong>+' + addWan + '萬/月</strong> ｜ 年化 <strong>' + state.annualRate + '%</strong> ｜ <strong>' + discLabel + '</strong>';
+      '<span class="sum-chip">起始 <strong>' + startLabel + '</strong></span><span class="sum-sep">｜</span>' +
+      '<span class="sum-chip"><strong>+' + addWan + '萬/月</strong></span><span class="sum-sep">｜</span>' +
+      '<span class="sum-chip">年化 <strong>' + state.annualRate + '%</strong></span><span class="sum-sep">｜</span>' +
+      '<span class="sum-chip"><strong>' + discLabel + '</strong></span>';
 
     const nextPeriod = state.periods + 1;
     const nextYm = getPeriodLabel(state.startYear, state.startMonth, nextPeriod);
-    document.querySelector('.btn-add').innerText = '+ 增加 ' + nextYm;
+    document.querySelector('.btn-add').innerText = '+ 增加 ' + nextYm + '（第' + nextPeriod + '期）';
 
     const delBtn = document.getElementById('delLatestBtn');
     if (state.periods <= 1) {
@@ -539,7 +581,6 @@
         latestTargetForStat = target;
         latestCumInvested = cumInvested;
       } else if (i === state.periods) {
-        // 若最新一期尚未輸入市值，頂部統計卡片仍顯示最新一期的目標基準線
         latestTargetForStat = target;
       }
 
@@ -559,20 +600,35 @@
       ? '首頁顯示最近 ' + MAX_VISIBLE_PERIODS + ' 期（共 ' + state.periods + ' 期，較早請按「🔍 查詢」）'
       : '';
 
-    document.getElementById('totalInvested').innerText = formatMoney(latestCumInvested);
+    const investedEl = document.getElementById('totalInvested');
+    const investedSubEl = document.getElementById('investedSub');
+    investedEl.innerText = formatMoney(latestCumInvested);
+    if (latestActual !== null && latestCumInvested <= 0) {
+      investedEl.className = 'stat-val profit-pos';
+      investedSubEl.innerText = '已全數回收本金';
+    } else {
+      investedEl.className = 'stat-val';
+      investedSubEl.innerText = '含買進手續費';
+    }
+
     document.getElementById('latestTarget').innerText = formatMoney(latestTargetForStat);
     const profitEl = document.getElementById('totalProfit');
     const feeSubEl = document.getElementById('estFeeSub');
 
-    if (latestActual !== null && latestCumInvested > 0) {
+    if (latestActual !== null) {
       const estSellFee = (latestActual > 0 && effectiveFeeRate > 0) ? Math.max(1, Math.floor(latestActual * effectiveFeeRate)) : 0;
       const estSellTax = (latestActual > 0 && state.taxRate > 0) ? Math.floor(latestActual * state.taxRate) : 0;
       const totalEstSellCost = estSellFee + estSellTax;
       const netProfit = latestActual - latestCumInvested - totalEstSellCost;
-      const pct = ((netProfit / latestCumInvested) * 100).toFixed(2);
       profitEl.innerText = (netProfit >= 0 ? '+' : '') + formatMoney(netProfit);
       profitEl.className = 'stat-val ' + (netProfit >= 0 ? 'profit-pos' : 'profit-neg');
-      feeSubEl.innerText = (netProfit >= 0 ? '+' : '') + pct + '% (已扣稅費)';
+
+      if (latestCumInvested > 0) {
+        const pct = ((netProfit / latestCumInvested) * 100).toFixed(2);
+        feeSubEl.innerText = (netProfit >= 0 ? '+' : '') + pct + '% 扣稅費';
+      } else {
+        feeSubEl.innerText = '🎉 已零成本';
+      }
     } else {
       profitEl.innerText = '-';
       profitEl.className = 'stat-val';
@@ -582,9 +638,28 @@
 
   let chartHitPoints = new Array();
 
+  function getChartBounds(data) {
+    let maxVal = 0;
+    let minVal = 0;
+    data.forEach(function(d) {
+      const v = d.hasVal ? d.postActual : d.target;
+      if (v > maxVal) maxVal = v;
+      if (v < minVal) minVal = v;
+      if (d.cumInvested > maxVal) maxVal = d.cumInvested;
+      if (d.cumInvested < minVal) minVal = d.cumInvested;
+    });
+    maxVal = (maxVal <= 0 ? 100000 : maxVal) * 1.1;
+    if (minVal < 0) {
+      minVal = minVal * 1.15;
+    }
+    return { minVal: minVal, maxVal: maxVal, hasNeg: minVal < 0 };
+  }
+
   function openChartModal() {
     document.getElementById('chartModal').style.display = 'flex';
     document.getElementById('chartTooltip').innerText = '左右滑動上方圖表，點擊圓點可查看該月詳細數據';
+    const bounds = getChartBounds(allCalculatedData);
+    document.getElementById('zeroLegendItem').style.display = bounds.hasNeg ? 'flex' : 'none';
     drawCanvasChart();
     drawOverviewChart();
   }
@@ -603,19 +678,16 @@
 
     wrapper.innerHTML = '';
     const dpr = window.devicePixelRatio || 2;
-    const H = 195, yAxisW = 46, padT = 16, padB = 24;
+    const H = 195, yAxisW = 50, padT = 16, padB = 24;
     const plotH = H - padT - padB;
     const stepX = 38;
     const scrollW = Math.max(260, data.length * stepX + 24);
 
-    let maxVal = 0;
-    data.forEach(function(d) {
-      const v = d.hasVal ? d.postActual : d.target;
-      if (v > maxVal) maxVal = v;
-      if (d.cumInvested > maxVal) maxVal = d.cumInvested;
-    });
-    maxVal = (maxVal <= 0 ? 100000 : maxVal) * 1.1;
-    const getY = function(val) { return padT + plotH - (val / maxVal) * plotH; };
+    const bounds = getChartBounds(data);
+    const minVal = bounds.minVal;
+    const maxVal = bounds.maxVal;
+    const span = maxVal - minVal;
+    const getY = function(val) { return padT + plotH - ((val - minVal) / span) * plotH; };
 
     const yCanvas = document.createElement('canvas');
     yCanvas.width = yAxisW * dpr;
@@ -631,11 +703,11 @@
     yCtx.font = '10px sans-serif';
     yCtx.textAlign = 'right';
     yCtx.textBaseline = 'middle';
-    yCtx.fillStyle = '#9ca3af';
     for (let g = 0; g <= 4; g++) {
-      const val = (maxVal / 4) * g, y = getY(val);
-      const labelWan = (val / 10000).toFixed(val >= 100000 ? 0 : 1) + '萬';
-      yCtx.fillText(labelWan, yAxisW - 6, y);
+      const val = minVal + (span / 4) * g;
+      const y = getY(val);
+      yCtx.fillStyle = val < 0 ? '#d97706' : '#9ca3af';
+      yCtx.fillText(formatWan(val), yAxisW - 6, y);
     }
 
     const scrollDiv = document.createElement('div');
@@ -657,9 +729,23 @@
     const getX = function(idx) { return 20 + idx * stepX; };
 
     for (let g = 0; g <= 4; g++) {
-      const y = getY((maxVal / 4) * g);
+      const y = getY(minVal + (span / 4) * g);
       ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(scrollW, y); ctx.stroke();
+    }
+
+    // 若進入負成本區間，繪製 $0 零成本基準虛線
+    if (bounds.hasNeg) {
+      const zeroY = getY(0);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, zeroY);
+      ctx.lineTo(scrollW, zeroY);
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.font = '10px sans-serif';
@@ -708,11 +794,12 @@
         const d = allCalculatedData[closest.idx];
         const actStr = d.hasVal ? formatMoney(d.postActual) : formatMoney(d.target) + ' (預估)';
         const diffNote = (d.hasVal && Math.abs(d.postActual - d.target) > 1) ? ' (目標' + formatMoney(d.target) + ')' : '';
+        const costTag = d.cumInvested <= 0 ? ' (零成本)' : '';
         document.getElementById('chartTooltip').innerHTML =
           '<div style="width:100%;line-height:1.5;">' +
             '<div style="font-weight:700;color:#111827;margin-bottom:2px;">' + d.ymText + '（第 ' + d.period + ' 期｜年化 ' + d.appliedRate + '%）</div>' +
             '<div style="font-size:0.75rem;">策略市值 <span style="color:#1a73e8;font-weight:700;">' + actStr + diffNote +
-            '</span> ｜ 成本 ' + formatMoney(d.cumInvested) + '</div>' +
+            '</span> ｜ 成本 ' + formatMoney(d.cumInvested) + costTag + '</div>' +
           '</div>';
       }
     };
@@ -731,21 +818,18 @@
     wrapper.innerHTML = '';
 
     const dpr = window.devicePixelRatio || 2;
-    const W = wrapper.clientWidth || 360;
+    const W = wrapper.clientWidth || 340;
     const H = 125;
-    const padL = 44, padR = 14, padT = 12, padB = 20;
+    const padL = 48, padR = 14, padT = 12, padB = 20;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    let maxVal = 0;
-    data.forEach(function(d) {
-      const v = d.hasVal ? d.postActual : d.target;
-      if (v > maxVal) maxVal = v;
-      if (d.cumInvested > maxVal) maxVal = d.cumInvested;
-    });
-    maxVal = (maxVal <= 0 ? 100000 : maxVal) * 1.1;
+    const bounds = getChartBounds(data);
+    const minVal = bounds.minVal;
+    const maxVal = bounds.maxVal;
+    const span = maxVal - minVal;
 
-    const getY = function(val) { return padT + plotH - (val / maxVal) * plotH; };
+    const getY = function(val) { return padT + plotH - ((val - minVal) / span) * plotH; };
     const getX = function(idx) {
       if (data.length === 1) return padL + plotW / 2;
       return padL + (idx / (data.length - 1)) * plotW;
@@ -766,7 +850,7 @@
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let g = 0; g <= 2; g++) {
-      const val = (maxVal / 2) * g;
+      const val = minVal + (span / 2) * g;
       const y = getY(val);
       ctx.strokeStyle = '#f1f5f9';
       ctx.lineWidth = 1;
@@ -775,9 +859,21 @@
       ctx.lineTo(W - padR, y);
       ctx.stroke();
 
-      ctx.fillStyle = '#9ca3af';
-      const labelWan = (val / 10000).toFixed(val >= 100000 ? 0 : 1) + '萬';
-      ctx.fillText(labelWan, padL - 5, y);
+      ctx.fillStyle = val < 0 ? '#d97706' : '#9ca3af';
+      ctx.fillText(formatWan(val), padL - 5, y);
+    }
+
+    if (bounds.hasNeg) {
+      const zeroY = getY(0);
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, zeroY);
+      ctx.lineTo(W - padR, zeroY);
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.fillStyle = '#6b7280';
@@ -812,8 +908,9 @@
       });
       ctx.stroke();
 
-      ctx.lineTo(getX(data.length - 1), padT + plotH);
-      ctx.lineTo(getX(0), padT + plotH);
+      const baseLineY = getY(0);
+      ctx.lineTo(getX(data.length - 1), baseLineY);
+      ctx.lineTo(getX(0), baseLineY);
       ctx.closePath();
       ctx.fillStyle = 'rgba(26, 115, 232, 0.08)';
       ctx.fill();
@@ -881,7 +978,6 @@
   }
 
   function addNextPeriod() {
-    // 新增下一期前，先鎖定當前最後一期的目標市值與年化報酬率，確保成為既定歷史
     const currentLast = allCalculatedData.find(function(item) { return item.period === state.periods; });
     if (currentLast && (state.targets[state.periods] === undefined || isNaN(state.targets[state.periods]))) {
       state.targets[state.periods] = currentLast.target;
